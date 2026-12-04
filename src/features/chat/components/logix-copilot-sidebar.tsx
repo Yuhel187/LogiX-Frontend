@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { History, Maximize2, Minimize2, Plus, Sparkles } from "lucide-react";
+import { History, Maximize2, Minimize2, Plus } from "lucide-react";
 import {
   CopilotSidebar,
   useDefaultRenderTool,
@@ -150,10 +150,6 @@ function LogixCopilotSidebarContent({
                   } text-foreground tracking-tight truncate`}
               >
                 {title || t("chat.appTitle") || "LogiX Copilot"}
-              </span>
-              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary border border-primary/20">
-                <Sparkles className="size-3" />
-                AI
               </span>
             </div>
           </div>

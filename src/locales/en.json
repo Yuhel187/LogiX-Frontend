@@ -2869,5 +2869,160 @@
       "loadFailed": "Unable to load audit logs. Please try again.",
       "loadChainFailed": "Unable to load correlation event chain. Please try again."
     }
+  },
+  "schedules": {
+    "navTitle": "Schedules",
+    "pageTitle": "Automated Schedules & Reminders",
+    "pageDescription": "Create, monitor, and control recurring AI tasks or personal reminders directly without chatting with Copilot.",
+    "searchPlaceholder": "Search by name, prompt, or cron...",
+    "listTitle": "Your schedules",
+    "listSubtitle": "Click any row to inspect execution history and detailed Markdown outputs.",
+    "loading": "Loading schedules...",
+    "emptyTitle": "No schedules yet",
+    "emptyDesc": "Create a schedule so Copilot can check inventory, orders, or send reminders on time.",
+    "stats": {
+      "active": "Active",
+      "activeDesc": "Schedules waiting for next due time",
+      "paused": "Paused",
+      "pausedDesc": "Can be resumed anytime",
+      "totalRuns": "Total runs",
+      "totalRunsDesc": "Completed background executions"
+    },
+    "tabs": {
+      "all": "All",
+      "active": "Active",
+      "paused": "Paused",
+      "completed": "Completed",
+      "inactive": "Canceled / Disabled"
+    },
+    "statuses": {
+      "ACTIVE": "Active",
+      "PAUSED": "Paused",
+      "COMPLETED": "Completed",
+      "CANCELED": "Canceled",
+      "DISABLED": "Disabled"
+    },
+    "modes": {
+      "AGENT_PROMPT": "AI analysis",
+      "REMINDER": "Reminder"
+    },
+    "types": {
+      "ONCE": "One-time",
+      "CRON": "Recurring (Cron)"
+    },
+    "runStatuses": {
+      "RUNNING": "Running",
+      "SUCCEEDED": "Succeeded",
+      "FAILED": "Failed",
+      "TIMED_OUT": "Timed out"
+    },
+    "table": {
+      "name": "Schedule & Prompt",
+      "mode": "Mode",
+      "timing": "Timing",
+      "nextRun": "Next run",
+      "lastRun": "Last run",
+      "runCount": "Run count",
+      "runsLabel": "{count} runs",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "actions": {
+      "create": "New Schedule",
+      "refresh": "Refresh",
+      "retry": "Retry",
+      "pause": "Pause",
+      "resume": "Resume",
+      "cancel": "Cancel schedule",
+      "viewRuns": "View run history",
+      "cancelDialog": "Close"
+    },
+    "form": {
+      "title": "Create New Schedule",
+      "description": "Configure an automated AI task or scheduled reminder delivered via notifications.",
+      "errorTitle": "Unable to create schedule",
+      "modeLabel": "Execution mode",
+      "agentPromptDesc": "AI queries operational data (read-only) and summarizes results.",
+      "reminderDesc": "Sends your reminder message on time without invoking the LLM.",
+      "nameLabel": "Schedule name",
+      "namePlaceholder": "e.g. Daily HCM warehouse stock check",
+      "reminderNamePlaceholder": "e.g. Afternoon dispatch standup reminder",
+      "promptLabel": "Prompt for Copilot",
+      "promptPlaceholder": "e.g. Check low-stock SKUs in HCM warehouse and summarize details.",
+      "reminderContentLabel": "Reminder message",
+      "reminderContentPlaceholder": "e.g. Prepare today's delayed shipments summary.",
+      "scheduleTypeLabel": "Schedule type",
+      "onceDelayTab": "After delay",
+      "onceDatetimeTab": "Specific date & time",
+      "delays": {
+        "m1": "1 min",
+        "m5": "5 mins",
+        "m15": "15 mins",
+        "m30": "30 mins",
+        "h1": "1 hour"
+      },
+      "customSecondsLabel": "Or seconds (>= 30s):",
+      "runAtLabel": "Run date & time (local)",
+      "frequencyLabel": "Frequency",
+      "presets": {
+        "daily": "Daily",
+        "weekdays": "Mon – Fri",
+        "weekly": "Weekly",
+        "monthly": "Monthly",
+        "hourly": "Hourly",
+        "every30m": "Every 30 mins",
+        "every15m": "Every 15 mins",
+        "custom": "Custom Cron"
+      },
+      "timeLabel": "Run time",
+      "weekdayLabel": "Day of week",
+      "weekdays": {
+        "0": "Sunday",
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday"
+      },
+      "dayOfMonthLabel": "Day of month (1–28)",
+      "customCronLabel": "Cron expression (5 fields: min hour dom month dow)",
+      "timezoneLabel": "Timezone",
+      "maxRunsLabel": "Max runs (optional)",
+      "maxRunsPlaceholder": "Unlimited",
+      "submit": "Create schedule",
+      "errors": {
+        "nameRequired": "Please enter a schedule name.",
+        "promptRequired": "Please enter a prompt or reminder message.",
+        "minDelay": "Delay must be at least 30 seconds.",
+        "invalidRunAt": "Please choose a valid run date & time.",
+        "invalidCron": "Cron expression must have 5 fields (e.g. 0 8 * * *).",
+        "invalidMaxRuns": "Max runs must be between 1 and 1000.",
+        "createFailed": "Unable to create schedule."
+      }
+    },
+    "runs": {
+      "promptLabel": "Configured prompt",
+      "historyTitle": "Execution history",
+      "loading": "Loading run history...",
+      "loadErrorTitle": "Failed to load history",
+      "loadError": "Unable to load execution history for this schedule.",
+      "empty": "This schedule has not run yet."
+    },
+    "cancelDialog": {
+      "title": "Cancel schedule?",
+      "description": "Schedule \"{name}\" will be permanently canceled and stop running.",
+      "confirm": "Confirm cancel"
+    },
+    "messages": {
+      "created": "Schedule created successfully.",
+      "paused": "Schedule paused.",
+      "resumed": "Schedule resumed.",
+      "canceled": "Schedule canceled."
+    },
+    "errors": {
+      "loadFailed": "Unable to load schedules.",
+      "actionFailed": "Unable to update schedule status."
+    }
   }
 }

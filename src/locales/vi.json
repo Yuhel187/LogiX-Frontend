@@ -2869,5 +2869,160 @@
       "loadFailed": "Không thể tải danh sách nhật ký kiểm toán. Vui lòng thử lại.",
       "loadChainFailed": "Không thể tải chuỗi sự kiện truy vết. Vui lòng thử lại."
     }
+  },
+  "schedules": {
+    "navTitle": "Lịch tự động",
+    "pageTitle": "Quản lý Lịch tự động & Nhắc việc",
+    "pageDescription": "Tạo, theo dõi và điều khiển các tác vụ AI định kỳ hoặc nhắc việc cá nhân mà không cần nhắn trực tiếp trong Copilot.",
+    "searchPlaceholder": "Tìm theo tên, nội dung hoặc cron...",
+    "listTitle": "Danh sách lịch của bạn",
+    "listSubtitle": "Bấm vào một dòng để xem lịch sử chạy và kết quả chi tiết.",
+    "loading": "Đang tải danh sách lịch...",
+    "emptyTitle": "Chưa có lịch tự động nào",
+    "emptyDesc": "Tạo lịch mới để Copilot tự động kiểm tra tồn kho, đơn hàng, hoặc nhắc việc đúng giờ cho bạn.",
+    "stats": {
+      "active": "Đang hoạt động",
+      "activeDesc": "Lịch sẽ tự động chạy khi đến hạn",
+      "paused": "Đang tạm dừng",
+      "pausedDesc": "Có thể tiếp tục bất kỳ lúc nào",
+      "totalRuns": "Tổng lượt đã chạy",
+      "totalRunsDesc": "Tổng số lần thực thi thành công"
+    },
+    "tabs": {
+      "all": "Tất cả",
+      "active": "Đang chạy",
+      "paused": "Tạm dừng",
+      "completed": "Hoàn tất",
+      "inactive": "Đã hủy / Tắt"
+    },
+    "statuses": {
+      "ACTIVE": "Đang chạy",
+      "PAUSED": "Tạm dừng",
+      "COMPLETED": "Hoàn tất",
+      "CANCELED": "Đã hủy",
+      "DISABLED": "Vô hiệu hóa"
+    },
+    "modes": {
+      "AGENT_PROMPT": "AI phân tích",
+      "REMINDER": "Nhắc việc"
+    },
+    "types": {
+      "ONCE": "Chạy một lần",
+      "CRON": "Định kỳ (Cron)"
+    },
+    "runStatuses": {
+      "RUNNING": "Đang chạy",
+      "SUCCEEDED": "Thành công",
+      "FAILED": "Thất bại",
+      "TIMED_OUT": "Quá giờ"
+    },
+    "table": {
+      "name": "Tên lịch & Nội dung",
+      "mode": "Chế độ",
+      "timing": "Lịch chạy",
+      "nextRun": "Lần chạy tới",
+      "lastRun": "Lần chạy gần nhất",
+      "runCount": "Số lần đã chạy",
+      "runsLabel": "{count} lần",
+      "status": "Trạng thái",
+      "actions": "Thao tác"
+    },
+    "actions": {
+      "create": "Tạo lịch mới",
+      "refresh": "Làm mới",
+      "retry": "Thử lại",
+      "pause": "Tạm dừng",
+      "resume": "Tiếp tục",
+      "cancel": "Hủy lịch",
+      "viewRuns": "Xem lịch sử chạy",
+      "cancelDialog": "Đóng"
+    },
+    "form": {
+      "title": "Tạo lịch tự động mới",
+      "description": "Thiết lập tác vụ để AI tự động thực hiện hoặc gửi nhắc việc đúng giờ qua chuông thông báo.",
+      "errorTitle": "Không thể tạo lịch",
+      "modeLabel": "Chế độ thực thi",
+      "agentPromptDesc": "AI tự truy vấn dữ liệu (chỉ đọc) và tóm tắt kết quả cho bạn.",
+      "reminderDesc": "Gửi nhắc việc đúng nội dung bạn nhập vào lúc đến hạn (không gọi AI).",
+      "nameLabel": "Tên lịch",
+      "namePlaceholder": "Ví dụ: Kiểm tra tồn kho Kho HCM mỗi sáng",
+      "reminderNamePlaceholder": "Ví dụ: Nhắc họp giao vận chiều",
+      "promptLabel": "Yêu cầu gửi cho Copilot",
+      "promptPlaceholder": "Ví dụ: Kiểm tra các sản phẩm sắp thiếu tồn kho tại Kho HCM và tóm tắt chi tiết.",
+      "reminderContentLabel": "Nội dung nhắc việc",
+      "reminderContentPlaceholder": "Ví dụ: Chuẩn bị báo cáo tổng kết đơn giao trễ hôm nay.",
+      "scheduleTypeLabel": "Kiểu lặp lại",
+      "onceDelayTab": "Sau một khoảng thời gian",
+      "onceDatetimeTab": "Chọn ngày giờ cụ thể",
+      "delays": {
+        "m1": "1 phút",
+        "m5": "5 phút",
+        "m15": "15 phút",
+        "m30": "30 phút",
+        "h1": "1 giờ"
+      },
+      "customSecondsLabel": "Hoặc nhập giây (>= 30s):",
+      "runAtLabel": "Thời điểm chạy (giờ máy tính)",
+      "frequencyLabel": "Tần suất",
+      "presets": {
+        "daily": "Hằng ngày",
+        "weekdays": "Thứ 2 – Thứ 6",
+        "weekly": "Hằng tuần",
+        "monthly": "Hằng tháng",
+        "hourly": "Mỗi giờ",
+        "every30m": "Mỗi 30 phút",
+        "every15m": "Mỗi 15 phút",
+        "custom": "Tùy chỉnh Cron"
+      },
+      "timeLabel": "Giờ chạy",
+      "weekdayLabel": "Thứ trong tuần",
+      "weekdays": {
+        "0": "Chủ nhật",
+        "1": "Thứ 2",
+        "2": "Thứ 3",
+        "3": "Thứ 4",
+        "4": "Thứ 5",
+        "5": "Thứ 6",
+        "6": "Thứ 7"
+      },
+      "dayOfMonthLabel": "Ngày trong tháng (1–28)",
+      "customCronLabel": "Biểu thức Cron (5 phần: phút giờ ngày tháng thứ)",
+      "timezoneLabel": "Múi giờ",
+      "maxRunsLabel": "Giới hạn số lần (tùy chọn)",
+      "maxRunsPlaceholder": "Không giới hạn",
+      "submit": "Tạo lịch",
+      "errors": {
+        "nameRequired": "Vui lòng nhập tên lịch.",
+        "promptRequired": "Vui lòng nhập nội dung yêu cầu hoặc nhắc việc.",
+        "minDelay": "Thời gian trễ tối thiểu là 30 giây.",
+        "invalidRunAt": "Vui lòng chọn thời điểm chạy hợp lệ.",
+        "invalidCron": "Biểu thức Cron phải gồm đúng 5 phần (vd: 0 8 * * *).",
+        "invalidMaxRuns": "Giới hạn số lần chạy phải từ 1 đến 1000.",
+        "createFailed": "Không thể tạo lịch mới."
+      }
+    },
+    "runs": {
+      "promptLabel": "Nội dung cấu hình",
+      "historyTitle": "Lịch sử các lần chạy",
+      "loading": "Đang tải lịch sử chạy...",
+      "loadErrorTitle": "Lỗi tải lịch sử",
+      "loadError": "Không thể tải lịch sử chạy của lịch này.",
+      "empty": "Lịch này chưa chạy lần nào."
+    },
+    "cancelDialog": {
+      "title": "Xác nhận hủy lịch?",
+      "description": "Lịch \"{name}\" sẽ bị hủy vĩnh viễn và không tự động chạy nữa.",
+      "confirm": "Xác nhận hủy"
+    },
+    "messages": {
+      "created": "Đã tạo lịch tự động thành công.",
+      "paused": "Đã tạm dừng lịch.",
+      "resumed": "Đã kích hoạt lại lịch.",
+      "canceled": "Đã hủy lịch."
+    },
+    "errors": {
+      "loadFailed": "Không thể tải danh sách lịch.",
+      "actionFailed": "Không thể cập nhật trạng thái lịch."
+    }
   }
 }

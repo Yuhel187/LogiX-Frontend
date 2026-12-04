@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import {
   Bell,
   Boxes,
+  CalendarClock,
   ClipboardList,
   LayoutDashboard,
   MapPinned,
@@ -39,6 +40,7 @@ import { TenantSwitcher } from "@/components/shared/tenant-switcher";
 import {
   BROADCASTS_ROUTE,
   NOTIFICATIONS_ROUTE,
+  SCHEDULES_ROUTE,
   WORKSPACE_HOME_ROUTE,
 } from "@/lib/config/routes";
 import { ORDER_PERMISSIONS } from "@/features/orders";
@@ -121,6 +123,11 @@ export function AppSidebar() {
             title: t("notifications.title"),
             href: NOTIFICATIONS_ROUTE,
             icon: Bell,
+          },
+          {
+            title: t("schedules.navTitle"),
+            href: SCHEDULES_ROUTE,
+            icon: CalendarClock,
           },
           {
             title: t("notifications.broadcast.navTitle"),
