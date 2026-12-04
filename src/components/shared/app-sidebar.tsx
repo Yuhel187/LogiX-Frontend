@@ -5,7 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bell,
   Boxes,
+  CalendarClock,
   ClipboardList,
   LayoutDashboard,
   MapPinned,
@@ -35,7 +37,12 @@ import { useSidebar } from "@/components/shared/sidebar-context";
 import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { TenantSwitcher } from "@/components/shared/tenant-switcher";
-import { BROADCASTS_ROUTE, WORKSPACE_HOME_ROUTE } from "@/lib/config/routes";
+import {
+  BROADCASTS_ROUTE,
+  NOTIFICATIONS_ROUTE,
+  SCHEDULES_ROUTE,
+  WORKSPACE_HOME_ROUTE,
+} from "@/lib/config/routes";
 import { ORDER_PERMISSIONS } from "@/features/orders";
 import { SHIPMENT_PERMISSIONS } from "@/features/shipments";
 import { DRIVER_PERMISSIONS } from "@/features/master-data";
@@ -111,6 +118,16 @@ export function AppSidebar() {
             href: "/audit-logs",
             icon: ScrollText,
             permission: AUDIT_PERMISSIONS.LOG_READ,
+          },
+          {
+            title: t("notifications.title"),
+            href: NOTIFICATIONS_ROUTE,
+            icon: Bell,
+          },
+          {
+            title: t("schedules.navTitle"),
+            href: SCHEDULES_ROUTE,
+            icon: CalendarClock,
           },
           {
             title: t("notifications.broadcast.navTitle"),

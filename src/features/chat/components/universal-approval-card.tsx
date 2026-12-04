@@ -86,14 +86,14 @@ export function UniversalApprovalCard({
     <Card
       size="sm"
       className={cn(
-        "my-2 border-border/80 bg-card text-card-foreground shadow-xs transition-all",
+        "my-2 overflow-hidden border-border/80 bg-card text-card-foreground shadow-xs transition-all",
         ui.severity === "destructive" && "border-destructive/40 bg-destructive/5",
         ui.severity === "warning" && "border-amber-500/40 bg-amber-500/5"
       )}
     >
       <CardHeader className="pb-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div
               className={cn(
                 "flex size-7 shrink-0 items-center justify-center rounded-lg shadow-2xs",
@@ -106,7 +106,7 @@ export function UniversalApprovalCard({
             >
               {renderIcon()}
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <CardTitle className="text-xs font-semibold truncate leading-tight text-foreground">
                 {ui.title}
               </CardTitle>
@@ -198,14 +198,18 @@ export function UniversalApprovalCard({
                   className="flex items-center justify-between px-2.5 py-1.5 hover:bg-muted/20 transition-colors"
                 >
                   <span className="font-medium text-foreground truncate max-w-[60%]">
-                    {String(row.product || row.name || row.title || `Item #${rIdx + 1}`)}
+                    {String(row.product || row.name || row.title || row.label || `Item #${rIdx + 1}`)}
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
-                    {row.quantity !== undefined && (
+                    {row.quantity !== undefined ? (
                       <span className="text-muted-foreground text-[10px] font-mono">
                         {String(row.quantity)}
                       </span>
-                    )}
+                    ) : row.value !== undefined ? (
+                      <span className="text-muted-foreground text-[10px] font-mono">
+                        {String(row.value)}
+                      </span>
+                    ) : null}
                     {row.sufficient !== undefined && (
                       <span
                         className={cn(

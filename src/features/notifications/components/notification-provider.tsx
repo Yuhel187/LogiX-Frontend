@@ -13,7 +13,9 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { requestNewAccessToken } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { NOTIFICATIONS_ROUTE } from "@/lib/config/routes";
 import { useTranslation } from "@/lib/i18n";
+import { stripMarkdown } from "@/lib/markdown";
 import {
   archiveNotificationApi,
   getUnreadCountApi,
@@ -284,19 +286,17 @@ export function NotificationProvider({
   const showIncomingToast = useCallback(
     (item: NotificationItem) => {
       const safeLink = getSafeNotificationLink(item.link);
+      const targetHref =
+        safeLink ?? `${NOTIFICATIONS_ROUTE}?id=${encodeURIComponent(item.id)}`;
       const toastOptions = {
-        description: item.body,
-        ...(safeLink
-          ? {
-              action: {
-                label: t("notifications.viewDetail"),
-                onClick: () => {
-                  void markReadRef.current(item.id);
-                  router.push(safeLink);
-                },
-              },
-            }
-          : {}),
+        description: stripMarkdown(item.body),
+        action: {
+          label: t("notifications.viewDetail"),
+          onClick: () => {
+            void markReadRef.current(item.id);
+            router.push(targetHref);
+          },
+        },
       };
 
       if (item.severity === NOTIFICATION_SEVERITIES.CRITICAL) {
