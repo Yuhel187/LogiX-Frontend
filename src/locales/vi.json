@@ -2728,6 +2728,36 @@
         "retrySubmit": "Gửi lại an toàn",
         "generic": "Không thể hoàn tất thao tác broadcast. Vui lòng thử lại."
       }
+    },
+    "viewAll": "Xem tất cả",
+    "types": {
+      "ORDER_PENDING_STOCK": "Thiếu tồn kho",
+      "TRIP_DISPATCHED": "Điều phối chuyến xe",
+      "DELIVERY_FAILED": "Giao hàng thất bại",
+      "DELIVERY_COMPLETED": "Giao hàng hoàn tất",
+      "ADMIN_BROADCAST": "Thông báo tổ chức",
+      "AGENT_SCHEDULE_COMPLETED": "Lịch AI hoàn tất",
+      "AGENT_SCHEDULE_FAILED": "Lịch AI thất bại"
+    },
+    "inbox": {
+      "pageTitle": "Hộp thư Thông báo",
+      "pageDescription": "Xem toàn bộ thông báo vận hành, bản tin tổ chức và kết quả tác vụ AI định kỳ.",
+      "listTitle": "Danh sách thông báo",
+      "searchPlaceholder": "Tìm theo tiêu đề hoặc nội dung...",
+      "tabs": {
+        "all": "Tất cả",
+        "unread": "Chưa đọc",
+        "archived": "Đã lưu trữ"
+      },
+      "unreadBadge": "Chưa đọc",
+      "markRead": "Đánh dấu đã đọc",
+      "loadMore": "Tải thêm thông báo",
+      "loadingMore": "Đang tải thêm...",
+      "noSelectionTitle": "Chọn một thông báo để xem chi tiết",
+      "noSelectionDesc": "Nội dung đầy đủ, bảng dữ liệu và kết quả Markdown từ Copilot sẽ hiển thị ở khung bên phải.",
+      "scheduleMetaTitle": "Thông tin tác vụ tự động",
+      "copyThreadId": "Sao chép Thread ID",
+      "openRelatedPage": "Đi tới trang liên quan"
     }
   },
   "audit": {

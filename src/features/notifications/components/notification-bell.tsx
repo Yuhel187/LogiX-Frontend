@@ -3,22 +3,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatDistanceToNow } from "date-fns";
-import { enUS, vi } from "date-fns/locale";
 import {
   AlertTriangle,
   Archive,
+  ArrowRight,
   Bell,
   CheckCheck,
-  CheckCircle2,
-  Info,
   Loader2,
   Megaphone,
-  Package,
   RefreshCw,
-  Truck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { stripMarkdown } from "@/lib/markdown";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -26,76 +22,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/auth";
-import { BROADCASTS_ROUTE } from "@/lib/config/routes";
+import { BROADCASTS_ROUTE, NOTIFICATIONS_ROUTE } from "@/lib/config/routes";
 import { useTranslation } from "@/lib/i18n";
 import { NOTIFICATION_BROADCAST_PERMISSIONS } from "../constants/notification-permissions";
 import {
+  formatRelativeTime,
+  getNotificationVisual,
+} from "../lib/notification-visuals";
+import {
   getSafeNotificationLink,
-  NOTIFICATION_SEVERITIES,
-  NOTIFICATION_TYPES,
   type NotificationItem,
 } from "../schemas/notification.schema";
 import { useNotifications } from "./notification-provider";
-
-function getNotificationVisual(item: NotificationItem): {
-  Icon: React.ComponentType<{ className?: string }>;
-  colorClass: string;
-} {
-  switch (item.type) {
-    case NOTIFICATION_TYPES.ORDER_PENDING_STOCK:
-      return {
-        Icon: Package,
-        colorClass: "text-amber-600 dark:text-amber-400 bg-amber-500/10",
-      };
-    case NOTIFICATION_TYPES.TRIP_DISPATCHED:
-      return {
-        Icon: Truck,
-        colorClass: "text-blue-600 dark:text-blue-400 bg-blue-500/10",
-      };
-    case NOTIFICATION_TYPES.DELIVERY_FAILED:
-      return {
-        Icon: AlertTriangle,
-        colorClass: "text-destructive bg-destructive/10",
-      };
-    case NOTIFICATION_TYPES.DELIVERY_COMPLETED:
-      return {
-        Icon: CheckCircle2,
-        colorClass:
-          "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10",
-      };
-    case NOTIFICATION_TYPES.ADMIN_BROADCAST:
-      return {
-        Icon: Megaphone,
-        colorClass: "text-primary bg-primary/10",
-      };
-    default:
-      if (item.severity === NOTIFICATION_SEVERITIES.CRITICAL) {
-        return {
-          Icon: AlertTriangle,
-          colorClass: "text-destructive bg-destructive/10",
-        };
-      }
-      if (item.severity === NOTIFICATION_SEVERITIES.WARNING) {
-        return {
-          Icon: AlertTriangle,
-          colorClass: "text-amber-600 dark:text-amber-400 bg-amber-500/10",
-        };
-      }
-      return {
-        Icon: Info,
-        colorClass: "text-blue-600 dark:text-blue-400 bg-blue-500/10",
-      };
-  }
-}
-
-function formatRelativeTime(createdAt: string, locale: string): string {
-  const date = new Date(createdAt);
-  if (Number.isNaN(date.getTime())) return "";
-  return formatDistanceToNow(date, {
-    addSuffix: true,
-    locale: locale === "en" ? enUS : vi,
-  });
-}
 
 export function NotificationBell() {
   const { t, locale } = useTranslation();
@@ -129,9 +67,9 @@ export function NotificationBell() {
     }
     const safeLink = getSafeNotificationLink(item.link);
     setOpen(false);
-    if (safeLink) {
-      router.push(safeLink);
-    }
+    router.push(
+      safeLink ?? `${NOTIFICATIONS_ROUTE}?id=${encodeURIComponent(item.id)}`,
+    );
   };
 
   return (
@@ -289,7 +227,7 @@ export function NotificationBell() {
                       )}
                     </div>
                     <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">
-                      {item.body}
+                      {stripMarkdown(item.body)}
                     </p>
                     {timeLabel && (
                       <span className="block text-[10px] text-muted-foreground/80 font-medium">
@@ -319,30 +257,44 @@ export function NotificationBell() {
 
         {/* Footer */}
         <div className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-2 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className={cn(
-                "size-2 rounded-full",
-                isConnected ? "bg-emerald-500" : "bg-amber-500",
-              )}
-            />
-            {isConnected
-              ? t("notifications.realtimeConnected")
-              : t("notifications.realtimeReconnecting")}
-          </span>
-          {canAccessBroadcastCenter && (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="h-6 px-2 text-[11px] font-medium text-primary hover:text-primary"
-            >
-              <Link href={BROADCASTS_ROUTE} onClick={() => setOpen(false)}>
-                <Megaphone className="size-3 mr-1" aria-hidden="true" />
-                <span>{t("notifications.broadcast.openCenter")}</span>
-              </Link>
-            </Button>
-          )}
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-[11px] font-medium text-foreground hover:text-primary"
+          >
+            <Link href={NOTIFICATIONS_ROUTE} onClick={() => setOpen(false)}>
+              <span>{t("notifications.viewAll")}</span>
+              <ArrowRight className="size-3 ml-1" aria-hidden="true" />
+            </Link>
+          </Button>
+          <div className="flex items-center gap-1.5">
+            {canAccessBroadcastCenter ? (
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-[11px] font-medium text-primary hover:text-primary"
+              >
+                <Link href={BROADCASTS_ROUTE} onClick={() => setOpen(false)}>
+                  <Megaphone className="size-3 mr-1" aria-hidden="true" />
+                  <span>{t("notifications.broadcast.openCenter")}</span>
+                </Link>
+              </Button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-1">
+                <span
+                  className={cn(
+                    "size-2 rounded-full",
+                    isConnected ? "bg-emerald-500" : "bg-amber-500",
+                  )}
+                />
+                {isConnected
+                  ? t("notifications.realtimeConnected")
+                  : t("notifications.realtimeReconnecting")}
+              </span>
+            )}
+          </div>
         </div>
       </DropdownMenuContent>
     </DropdownMenu>

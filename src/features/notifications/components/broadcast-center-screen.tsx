@@ -43,7 +43,6 @@ import {
 import { isApiError } from "@/lib/api";
 import { useBoundedRefresh } from "@/lib/api/use-bounded-refresh";
 import { useAuth } from "@/lib/auth";
-import { WORKSPACE_HOME_ROUTE } from "@/lib/config/routes";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { listBroadcastsApi } from "../api/broadcasts.api";
@@ -582,10 +581,6 @@ export function BroadcastCenterScreen() {
   return (
     <PageShell>
       <PageHeader
-        breadcrumbs={[
-          { label: t("nav.overview"), href: WORKSPACE_HOME_ROUTE },
-          { label: t("notifications.broadcast.navTitle") },
-        ]}
         title={t("notifications.broadcast.pageTitle")}
         description={t("notifications.broadcast.pageDescription")}
         actions={

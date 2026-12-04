@@ -184,6 +184,7 @@ describe("Notifications & Broadcast locale contract", () => {
     const tsxFiles = [
       ...collectTsxFiles(resolve(process.cwd(), "src/features/notifications")),
       resolve(process.cwd(), "src/app/(workspace)/broadcasts/page.tsx"),
+      resolve(process.cwd(), "src/app/(workspace)/notifications/page.tsx"),
     ];
     const keys = tsxFiles.flatMap((file) => {
       const source = readFileSync(file, "utf8");

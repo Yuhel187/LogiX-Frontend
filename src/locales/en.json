@@ -2728,6 +2728,36 @@
         "retrySubmit": "Retry safely",
         "generic": "Unable to complete the broadcast request. Please try again."
       }
+    },
+    "viewAll": "View all",
+    "types": {
+      "ORDER_PENDING_STOCK": "Low stock",
+      "TRIP_DISPATCHED": "Trip dispatched",
+      "DELIVERY_FAILED": "Delivery failed",
+      "DELIVERY_COMPLETED": "Delivery completed",
+      "ADMIN_BROADCAST": "Organization broadcast",
+      "AGENT_SCHEDULE_COMPLETED": "AI schedule completed",
+      "AGENT_SCHEDULE_FAILED": "AI schedule failed"
+    },
+    "inbox": {
+      "pageTitle": "Notifications Inbox",
+      "pageDescription": "Read operational alerts, organization broadcasts, and scheduled AI summaries with full Markdown formatting.",
+      "listTitle": "Notifications",
+      "searchPlaceholder": "Search by title or message...",
+      "tabs": {
+        "all": "All",
+        "unread": "Unread",
+        "archived": "Archived"
+      },
+      "unreadBadge": "Unread",
+      "markRead": "Mark as read",
+      "loadMore": "Load more notifications",
+      "loadingMore": "Loading more...",
+      "noSelectionTitle": "Select a notification to read",
+      "noSelectionDesc": "Full details, structured tables, and Copilot Markdown summaries will appear here.",
+      "scheduleMetaTitle": "Scheduled task details",
+      "copyThreadId": "Copy Thread ID",
+      "openRelatedPage": "Open related page"
     }
   },
   "audit": {
