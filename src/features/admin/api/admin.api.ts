@@ -12,6 +12,7 @@ import {
   createContactLeadResponseSchema,
   organizationPageSchema,
   userPageSchema,
+  userSchema,
 } from "../schemas/admin.schema";
 import type {
   AdminQuery,
@@ -174,6 +175,25 @@ export async function sendContactLeadEmailApi(
       "Invalid contact lead email response",
       "INVALID_RESPONSE"
     );
+  }
+  return parsed.data;
+}
+
+export async function updateAdminUserStatusApi(
+  id: string,
+  status: "ACTIVE" | "LOCKED"
+): Promise<UserPage["items"][number]> {
+  const response = await authFetch(
+    `${apiBaseUrl}/admin/users/${encodeURIComponent(id)}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }
+  );
+  const data = await handleResponse<unknown>(response);
+  const parsed = userSchema.safeParse(data);
+  if (!parsed.success) {
+    throw new ApiError(200, "Invalid admin user status response", "INVALID_RESPONSE");
   }
   return parsed.data;
 }

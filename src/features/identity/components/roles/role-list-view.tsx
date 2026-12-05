@@ -74,7 +74,7 @@ export function RoleListView({ tenantId }: RoleListViewProps) {
     } catch (err: unknown) {
       setLoadFailed(true);
       const msg = formatIdentityError(err, t, "tenant.loadRolesError");
-      toast.error(msg);
+      toast.error(msg, { id: "roles-load-error" });
     } finally {
       setIsLoading(false);
     }
@@ -92,7 +92,7 @@ export function RoleListView({ tenantId }: RoleListViewProps) {
         if (isMounted) {
           setLoadFailed(true);
           const msg = formatIdentityError(err, t, "tenant.loadRolesError");
-          toast.error(msg);
+          toast.error(msg, { id: "roles-load-error" });
         }
       } finally {
         if (isMounted) {

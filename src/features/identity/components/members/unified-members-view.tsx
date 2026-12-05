@@ -66,7 +66,7 @@ interface UnifiedMembersViewProps {
 type StatusFilter = "ALL" | "ACTIVE" | "PENDING" | "OTHER";
 
 export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
-  const { user } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
   const { t, locale } = useTranslation();
 
   const [members, setMembers] = useState<OrgMember[]>([]);
@@ -91,30 +91,35 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
   // Load both active members and invitations
-  const loadData = useCallback(async () => {
-    setLoadError(false);
-    try {
-      const [membersData, invitationsData] = await Promise.all([
-        getOrganizationMembersApi(tenantId),
-        getInvitationsApi(undefined, tenantId),
-      ]);
-      setMembers(membersData);
-      setInvitations(invitationsData);
-      setNow(Date.now());
-      return true;
-    } catch (err: unknown) {
-      setLoadError(true);
-      const msg = formatIdentityError(err, t, "tenant.loadMembersError");
-      toast.error(msg);
-      return false;
-    }
-  }, [tenantId, t]);
+  const loadData = useCallback(
+    async (isCancelled?: () => boolean) => {
+      if (!isCancelled?.()) setLoadError(false);
+      try {
+        const [membersData, invitationsData] = await Promise.all([
+          getOrganizationMembersApi(tenantId),
+          getInvitationsApi(undefined, tenantId),
+        ]);
+        if (isCancelled?.()) return false;
+        setMembers(membersData);
+        setInvitations(invitationsData);
+        setNow(Date.now());
+        return true;
+      } catch (err: unknown) {
+        if (isCancelled?.()) return false;
+        setLoadError(true);
+        const msg = formatIdentityError(err, t, "tenant.loadMembersError");
+        toast.error(msg, { id: "members-load-error" });
+        return false;
+      }
+    },
+    [tenantId, t],
+  );
 
   useEffect(() => {
     let isMounted = true;
     (async () => {
       setIsLoading(true);
-      await loadData();
+      await loadData(() => !isMounted);
       if (isMounted) setIsLoading(false);
     })();
     return () => {
@@ -142,8 +147,11 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
       return;
     }
 
-    // Không cho phép khai trừ OWNER
-    if (memberToRemove.role === "OWNER") {
+    const ownerCount = members.filter((m) => m.role === "OWNER").length;
+    const canManageOwner = isSuperAdmin && ownerCount > 1;
+
+    // Không cho phép khai trừ OWNER trừ khi là SUPER_ADMIN và tổ chức còn hơn 1 OWNER
+    if (memberToRemove.role === "OWNER" && !canManageOwner) {
       toast.error(t("tenant.cannotRemoveOwner"));
       setMemberToRemove(null);
       return;
@@ -369,6 +377,9 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
         onOpenChange={(open) => !open && setMemberToManageRoles(null)}
         member={memberToManageRoles}
         tenantId={tenantId}
+        canDemoteOwner={
+          isSuperAdmin && members.filter((m) => m.role === "OWNER").length > 1
+        }
         onSuccess={() => {
           void loadData();
         }}
@@ -598,7 +609,11 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
                             </span>
                             {t("tenant.selfProtectionNotice")}
                           </div>
-                        ) : member.role === "OWNER" ? (
+                        ) : member.role === "OWNER" &&
+                          !(
+                            isSuperAdmin &&
+                            members.filter((m) => m.role === "OWNER").length > 1
+                          ) ? (
                           <div className="px-3 py-2 text-xs text-muted-foreground text-center">
                             <span className="font-medium text-blue-600 dark:text-blue-400 block mb-0.5 flex items-center justify-center gap-1.5">
                               <Shield className="size-3.5" />{" "}

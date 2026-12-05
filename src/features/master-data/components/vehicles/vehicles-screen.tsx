@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
+import { MASTER_DATA_PERMISSIONS } from "../../constants/master-data-permissions";
 import { listVehiclesApi, setVehicleStatusApi } from "../../api/vehicles.api";
 import type { Vehicle } from "../../schemas/vehicle.schema";
 import { ResourcePage } from "../shared/resource-page";
@@ -13,7 +15,9 @@ import { StatusToggleDialog } from "../shared/status-toggle-dialog";
 import { VehicleFormDialog } from "./vehicle-form-dialog";
 
 export function VehiclesScreen() {
+  const { hasPermission } = useAuth();
   const { t } = useTranslation();
+  const canManage = hasPermission(MASTER_DATA_PERMISSIONS.vehicleManage);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Vehicle | null>(null);
   const [statusTarget, setStatusTarget] = useState<Vehicle | null>(null);
@@ -45,27 +49,30 @@ export function VehiclesScreen() {
   ];
 
   const buildActions = useCallback(
-    (): ResourceRowAction<Vehicle>[] => [
-      {
-        label: t("common.edit"),
-        onSelect: (row) => {
-          setEditing(row);
-          setFormOpen(true);
-        },
-      },
-      {
-        label: t("masterData.disable"),
-        destructive: true,
-        hidden: (row) => row.status !== "ACTIVE",
-        onSelect: (row) => setStatusTarget(row),
-      },
-      {
-        label: t("masterData.enable"),
-        hidden: (row) => row.status !== "INACTIVE",
-        onSelect: (row) => setStatusTarget(row),
-      },
-    ],
-    [t]
+    (): ResourceRowAction<Vehicle>[] =>
+      canManage
+        ? [
+            {
+              label: t("common.edit"),
+              onSelect: (row) => {
+                setEditing(row);
+                setFormOpen(true);
+              },
+            },
+            {
+              label: t("masterData.disable"),
+              destructive: true,
+              hidden: (row) => row.status !== "ACTIVE",
+              onSelect: (row) => setStatusTarget(row),
+            },
+            {
+              label: t("masterData.enable"),
+              hidden: (row) => row.status !== "INACTIVE",
+              onSelect: (row) => setStatusTarget(row),
+            },
+          ]
+        : [],
+    [canManage, t]
   );
 
   return (
@@ -75,6 +82,7 @@ export function VehiclesScreen() {
       searchPlaceholder={t("masterData.vehicle.searchPlaceholder")}
       emptyMessage={t("masterData.vehicle.empty")}
       createLabel={t("masterData.vehicle.create")}
+      canCreate={canManage}
       columns={columns}
       fetchPage={listVehiclesApi}
       buildActions={buildActions}

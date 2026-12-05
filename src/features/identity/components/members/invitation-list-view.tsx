@@ -75,7 +75,7 @@ export function InvitationListView({ tenantId }: InvitationListViewProps) {
     } catch (err: unknown) {
       setLoadFailed(true);
       const msg = formatIdentityError(err, t, "phase5.loadInvitationsError");
-      toast.error(msg);
+      toast.error(msg, { id: "invitations-load-error" });
     } finally {
       setIsLoading(false);
     }
@@ -101,7 +101,7 @@ export function InvitationListView({ tenantId }: InvitationListViewProps) {
             t,
             "phase5.loadInvitationsError",
           );
-          toast.error(msg);
+          toast.error(msg, { id: "invitations-load-error" });
         }
       } finally {
         if (isMounted) {

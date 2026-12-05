@@ -248,14 +248,16 @@ export function ConversationDetailDialog({
               <DialogDescription className="flex flex-wrap items-center gap-2 text-xs">
                 {detail ? (
                   <>
-                    <ActorDirectory actorIds={[detail.userId]}>
+                    <ActorDirectory actorIds={[detail.userId]} hideNotice>
                       {(resolve) => {
                         const actor = resolve(detail.userId);
                         return (
                           <span>
                             {actor.kind === "known"
                               ? actor.profile.displayName
-                              : t("chat.management.unknownUser")}
+                              : actor.kind === "denied"
+                                ? t("displayLabels.actorDeniedShort")
+                                : t("chat.management.unknownUser")}
                           </span>
                         );
                       }}

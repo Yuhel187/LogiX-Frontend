@@ -45,11 +45,21 @@ import {
 } from "@/lib/config/routes";
 import { ORDER_PERMISSIONS } from "@/features/orders";
 import { SHIPMENT_PERMISSIONS } from "@/features/shipments";
-import { DRIVER_PERMISSIONS } from "@/features/master-data";
+import {
+  CUSTOMER_READ_ANY_PERMISSIONS,
+  DRIVER_PERMISSIONS,
+  PRODUCT_READ_ANY_PERMISSIONS,
+  VEHICLE_READ_ANY_PERMISSIONS,
+  WAREHOUSE_READ_ANY_PERMISSIONS,
+} from "@/features/master-data";
 import { TRANSPORT_PERMISSIONS } from "@/features/transport";
 import { AGENT_CONVERSATION_PERMISSIONS } from "@/features/chat/constants/conversation-permissions";
 import { AUDIT_PERMISSIONS } from "@/features/audit";
-import { NOTIFICATION_BROADCAST_PERMISSIONS } from "@/features/notifications";
+import {
+  NOTIFICATION_BROADCAST_PERMISSIONS,
+  NOTIFICATION_PERMISSIONS,
+} from "@/features/notifications";
+import { AGENT_SCHEDULE_PERMISSIONS } from "@/features/schedules/constants/schedule-permissions";
 
 interface NavItem {
   title: string;
@@ -123,11 +133,16 @@ export function AppSidebar() {
             title: t("notifications.title"),
             href: NOTIFICATIONS_ROUTE,
             icon: Bell,
+            permission: NOTIFICATION_PERMISSIONS.READ,
           },
           {
             title: t("schedules.navTitle"),
             href: SCHEDULES_ROUTE,
             icon: CalendarClock,
+            anyPermissions: [
+              AGENT_SCHEDULE_PERMISSIONS.READ,
+              AGENT_SCHEDULE_PERMISSIONS.MANAGE,
+            ],
           },
           {
             title: t("notifications.broadcast.navTitle"),
@@ -147,21 +162,25 @@ export function AppSidebar() {
             title: t("masterData.customer.title"),
             href: "/master-data/customers",
             icon: Contact,
+            anyPermissions: [...CUSTOMER_READ_ANY_PERMISSIONS],
           },
           {
             title: t("masterData.warehouse.title"),
             href: "/master-data/warehouses",
             icon: Warehouse,
+            anyPermissions: [...WAREHOUSE_READ_ANY_PERMISSIONS],
           },
           {
             title: t("masterData.product.title"),
             href: "/master-data/products",
             icon: Package,
+            anyPermissions: [...PRODUCT_READ_ANY_PERMISSIONS],
           },
           {
             title: t("masterData.vehicle.title"),
             href: "/master-data/vehicles",
             icon: Truck,
+            anyPermissions: [...VEHICLE_READ_ANY_PERMISSIONS],
           },
           {
             title: t("masterData.driver.title"),

@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
+import { MASTER_DATA_PERMISSIONS } from "../../constants/master-data-permissions";
 import {
   listCustomersApi,
   enableCustomerApi,
@@ -18,7 +20,9 @@ import { DisableCustomerDialog } from "./disable-customer-dialog";
 import { CustomerAddressesDialog } from "./customer-addresses-dialog";
 
 export function CustomersScreen() {
+  const { hasPermission } = useAuth();
   const { t } = useTranslation();
+  const canManage = hasPermission(MASTER_DATA_PERMISSIONS.customerManage);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
 
@@ -72,34 +76,37 @@ export function CustomersScreen() {
   ];
 
   const buildActions = useCallback(
-    (): ResourceRowAction<Customer>[] => [
-      {
-        label: t("masterData.customer.manageAddresses"),
-        onSelect: (row) => {
-          setAddressesTarget(row);
-          setAddressesOpen(true);
-        },
-      },
-      {
-        label: t("common.edit"),
-        onSelect: (row) => {
-          setEditing(row);
-          setFormOpen(true);
-        },
-      },
-      {
-        label: t("masterData.disable"),
-        destructive: true,
-        hidden: (row) => row.status !== "ACTIVE",
-        onSelect: (row) => setDisableTarget(row),
-      },
-      {
-        label: t("masterData.enable"),
-        hidden: (row) => row.status !== "INACTIVE",
-        onSelect: (row) => setEnableTarget(row),
-      },
-    ],
-    [t]
+    (): ResourceRowAction<Customer>[] =>
+      canManage
+        ? [
+            {
+              label: t("masterData.customer.manageAddresses"),
+              onSelect: (row) => {
+                setAddressesTarget(row);
+                setAddressesOpen(true);
+              },
+            },
+            {
+              label: t("common.edit"),
+              onSelect: (row) => {
+                setEditing(row);
+                setFormOpen(true);
+              },
+            },
+            {
+              label: t("masterData.disable"),
+              destructive: true,
+              hidden: (row) => row.status !== "ACTIVE",
+              onSelect: (row) => setDisableTarget(row),
+            },
+            {
+              label: t("masterData.enable"),
+              hidden: (row) => row.status !== "INACTIVE",
+              onSelect: (row) => setEnableTarget(row),
+            },
+          ]
+        : [],
+    [canManage, t]
   );
 
   return (
@@ -109,6 +116,7 @@ export function CustomersScreen() {
       searchPlaceholder={t("masterData.customer.searchPlaceholder")}
       emptyMessage={t("masterData.customer.empty")}
       createLabel={t("masterData.customer.create")}
+      canCreate={canManage}
       columns={columns}
       fetchPage={listCustomersApi}
       buildActions={buildActions}

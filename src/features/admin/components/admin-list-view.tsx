@@ -116,7 +116,12 @@ export function AdminListView({
     organization: OrganizationPage["items"][number],
   ) => ReactNode;
 }) {
-  const { isAuthenticated, isLoading: authLoading, isSuperAdmin } = useAuth();
+  const {
+    user: currentUser,
+    isAuthenticated,
+    isLoading: authLoading,
+    isSuperAdmin,
+  } = useAuth();
   const { t, locale } = useTranslation();
   const number = (value: number) => formatDecimal(String(value), locale);
   const { query, update, reset } = useAdminListQuery(kind);
@@ -467,7 +472,11 @@ export function AdminListView({
                         </TableCell>
                       ) : (
                         <TableCell className="px-4 text-right">
-                          <AdminUserActions displayName={item.displayName} />
+                          <AdminUserActions
+                            user={item}
+                            currentUserId={currentUser?.id}
+                            onUpdated={reload}
+                          />
                         </TableCell>
                       )}
                       {"code" in item && organizationAction ? (
@@ -507,7 +516,11 @@ export function AdminListView({
                       </div>
                     ) : null}
                     {"isSuperAdmin" in item ? (
-                      <AdminUserActions displayName={item.displayName} />
+                      <AdminUserActions
+                        user={item}
+                        currentUserId={currentUser?.id}
+                        onUpdated={reload}
+                      />
                     ) : null}
                   </div>
                   <div>{statusBadge(item.status)}</div>

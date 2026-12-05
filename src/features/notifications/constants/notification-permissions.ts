@@ -1,3 +1,7 @@
+export const NOTIFICATION_PERMISSIONS = {
+  READ: "notification:inbox:read",
+} as const;
+
 export const NOTIFICATION_BROADCAST_PERMISSIONS = {
   SEND: "notification:broadcast:send",
   READ: "notification:broadcast:read",

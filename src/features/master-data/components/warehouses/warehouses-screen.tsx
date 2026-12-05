@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
+import { MASTER_DATA_PERMISSIONS } from "../../constants/master-data-permissions";
 import { listWarehousesApi, setWarehouseStatusApi } from "../../api/warehouses.api";
 import type { Warehouse } from "../../schemas/warehouse.schema";
 import { ResourcePage } from "../shared/resource-page";
@@ -13,7 +15,10 @@ import { StatusToggleDialog } from "../shared/status-toggle-dialog";
 import { WarehouseFormDialog } from "./warehouse-form-dialog";
 
 export function WarehousesScreen() {
+  const { hasPermission } = useAuth();
   const { t } = useTranslation();
+  const canCreate = hasPermission(MASTER_DATA_PERMISSIONS.warehouseCreate);
+  const canUpdate = hasPermission(MASTER_DATA_PERMISSIONS.warehouseUpdate);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Warehouse | null>(null);
   const [statusTarget, setStatusTarget] = useState<Warehouse | null>(null);
@@ -44,27 +49,30 @@ export function WarehousesScreen() {
   ];
 
   const buildActions = useCallback(
-    (): ResourceRowAction<Warehouse>[] => [
-      {
-        label: t("common.edit"),
-        onSelect: (row) => {
-          setEditing(row);
-          setFormOpen(true);
-        },
-      },
-      {
-        label: t("masterData.disable"),
-        destructive: true,
-        hidden: (row) => row.status !== "ACTIVE",
-        onSelect: (row) => setStatusTarget(row),
-      },
-      {
-        label: t("masterData.enable"),
-        hidden: (row) => row.status !== "INACTIVE",
-        onSelect: (row) => setStatusTarget(row),
-      },
-    ],
-    [t]
+    (): ResourceRowAction<Warehouse>[] =>
+      canUpdate
+        ? [
+            {
+              label: t("common.edit"),
+              onSelect: (row) => {
+                setEditing(row);
+                setFormOpen(true);
+              },
+            },
+            {
+              label: t("masterData.disable"),
+              destructive: true,
+              hidden: (row) => row.status !== "ACTIVE",
+              onSelect: (row) => setStatusTarget(row),
+            },
+            {
+              label: t("masterData.enable"),
+              hidden: (row) => row.status !== "INACTIVE",
+              onSelect: (row) => setStatusTarget(row),
+            },
+          ]
+        : [],
+    [canUpdate, t]
   );
 
   return (
@@ -74,6 +82,7 @@ export function WarehousesScreen() {
       searchPlaceholder={t("masterData.warehouse.searchPlaceholder")}
       emptyMessage={t("masterData.warehouse.empty")}
       createLabel={t("masterData.warehouse.create")}
+      canCreate={canCreate}
       columns={columns}
       fetchPage={listWarehousesApi}
       buildActions={buildActions}

@@ -53,7 +53,7 @@ const organizationSchema = z.object({
     })
     .nullable(),
 });
-const userSchema = z.object({
+export const userSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   displayName: z.string(),

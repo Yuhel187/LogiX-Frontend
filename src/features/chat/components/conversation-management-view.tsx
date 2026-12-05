@@ -300,20 +300,20 @@ export function ConversationManagementView() {
       ) : null}
 
       {/* Conversations Table */}
-      <div className="min-w-0 overflow-x-auto rounded-xl border border-border bg-card">
-        {loading ? (
-          <div className="space-y-3 p-4">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ) : items.length === 0 ? (
-          <div className="py-12 text-center text-sm text-muted-foreground">
-            {t("chat.management.empty")}
-          </div>
-        ) : (
-          <ActorDirectory actorIds={actorIds}>
-            {(resolve) => (
+      <ActorDirectory actorIds={loading ? [] : actorIds}>
+        {(resolve) => (
+          <div className="min-w-0 overflow-x-auto rounded-xl border border-border bg-card">
+            {loading ? (
+              <div className="space-y-3 p-4">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+            ) : items.length === 0 ? (
+              <div className="py-12 text-center text-sm text-muted-foreground">
+                {t("chat.management.empty")}
+              </div>
+            ) : (
               <Table aria-label={t("chat.management.title")}>
                 <TableHeader>
                   <TableRow>
@@ -340,16 +340,17 @@ export function ConversationManagementView() {
 
                     return (
                       <TableRow key={item.conversationId}>
-                        <TableCell className="max-w-xs">
+                        <TableCell className="max-w-xs overflow-hidden whitespace-normal">
                           <button
                             type="button"
                             onClick={() => setSelectedThreadId(item.threadId)}
-                            className="line-clamp-1 cursor-pointer text-left font-medium text-foreground hover:text-primary hover:underline"
+                            title={item.title || t("chat.management.untitled")}
+                            className="block w-full truncate cursor-pointer text-left font-medium text-foreground hover:text-primary hover:underline"
                           >
                             {item.title || t("chat.management.untitled")}
                           </button>
                           {item.lastModel ? (
-                            <p className="mt-0.5 text-xs text-muted-foreground">
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
                               {item.lastModel}
                             </p>
                           ) : null}
@@ -368,7 +369,9 @@ export function ConversationManagementView() {
                             </div>
                           ) : (
                             <span className="text-xs text-muted-foreground">
-                              {t("chat.management.unknownUser")}
+                              {actor.kind === "denied"
+                                ? t("displayLabels.actorDeniedShort")
+                                : t("chat.management.unknownUser")}
                             </span>
                           )}
                         </TableCell>
@@ -442,41 +445,41 @@ export function ConversationManagementView() {
                 </TableBody>
               </Table>
             )}
-          </ActorDirectory>
-        )}
 
-        {/* Pagination */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          <span>
-            {t("chat.management.paginationSummary", {
-              count: items.length,
-              total,
-              page,
-              pages: totalPages,
-            })}
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              {t("chat.management.previous")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages || loading}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              {t("chat.management.next")}
-            </Button>
+            {/* Pagination */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+              <span>
+                {t("chat.management.paginationSummary", {
+                  count: items.length,
+                  total,
+                  page,
+                  pages: totalPages,
+                })}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1 || loading}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  {t("chat.management.previous")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= totalPages || loading}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  {t("chat.management.next")}
+                </Button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        )}
+      </ActorDirectory>
 
       <ConversationDetailDialog
         threadId={selectedThreadId}
