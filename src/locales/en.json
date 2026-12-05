@@ -358,7 +358,12 @@
       "stale": "The trip changed. Reload it and review the route before continuing.",
       "history": "Approval history",
       "vehicleSnapshot": "Vehicle snapshot",
-      "driverSnapshot": "Driver snapshot"
+      "driverSnapshot": "Driver snapshot",
+      "staleBadge": "Outdated",
+      "stalePlanNotice": "The trip changed (vehicle, driver, or shipments) after this route version was created. Click \"Request optimized route\" or \"Save manual route\" to generate an up-to-date version before approving.",
+      "staleDialogTitle": "Route version is outdated",
+      "errorDialogTitle": "Route action could not be completed",
+      "closeDialog": "Close"
     },
     "navTitle": "Delivery trips",
     "driver": {
@@ -597,7 +602,18 @@
       "intentStorage": "This browser cannot safely preserve the request reference. Mutations are disabled until storage is available.",
       "requiredFields": "Choose a warehouse and enter a valid planned start time.",
       "warehouseLoad": "Unable to load the selected warehouse details.",
-      "assignmentLoad": "Unable to load vehicle or Driver options."
+      "assignmentLoad": "Unable to load vehicle or Driver options.",
+      "rules": {
+        "ROUTE_INPUT_OR_PLAN_CHANGED": "The trip's vehicle, driver, or shipment list changed after this route version was saved. Click \"Request optimized route\" or \"Save manual route\" to create a fresh version before approving.",
+        "ROUTE_INPUT_CHANGED": "The trip changed while building the route. Try generating the route again with the latest trip version.",
+        "TRIP_RESOURCES_REQUIRED": "Assign an active vehicle and driver before planning or approving the route.",
+        "TRIP_CAPACITY_EXCEEDED": "Total shipment weight or volume exceeds the assigned vehicle's capacity.",
+        "TRIP_RESOURCE_OR_REQUEST_CONFLICT": "The assigned vehicle or driver is already busy on another approved or active trip. Choose an available resource.",
+        "TRIP_MANIFEST_CHANGED": "The trip's shipment manifest changed. Reload the trip and rebuild the route before approving.",
+        "TRIP_MANIFEST_NOT_READY": "Add ready shipments before building a route for this trip.",
+        "SHIPMENT_NOT_READY_OR_CLAIM_CHANGED": "One or more shipments are no longer ready or were removed from this trip. Reload the trip to inspect.",
+        "OPTIMIZER_RESPONSE_INVALID_OR_INFEASIBLE": "The route optimizer could not find a feasible solution for the current vehicle capacity and stops. Review capacity or save a manual route."
+      }
     },
     "assignment": {
       "busyTag": "Busy · {tripNumber}",

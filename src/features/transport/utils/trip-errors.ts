@@ -11,6 +11,38 @@ const TRANSPORT_ERROR_CODES = [
   "SERVICE_UNAVAILABLE",
 ] as const;
 
+const BUSINESS_RULE_REASONS = [
+  "ROUTE_INPUT_OR_PLAN_CHANGED",
+  "ROUTE_INPUT_CHANGED",
+  "TRIP_RESOURCES_REQUIRED",
+  "TRIP_CAPACITY_EXCEEDED",
+  "TRIP_RESOURCE_OR_REQUEST_CONFLICT",
+  "TRIP_MANIFEST_CHANGED",
+  "TRIP_MANIFEST_NOT_READY",
+  "SHIPMENT_NOT_READY_OR_CLAIM_CHANGED",
+  "OPTIMIZER_RESPONSE_INVALID_OR_INFEASIBLE",
+] as const;
+
+export type BusinessRuleReason = (typeof BUSINESS_RULE_REASONS)[number];
+
+export function extractBusinessRuleReason(
+  error: unknown
+): BusinessRuleReason | null {
+  if (!isApiError(error) || typeof error.message !== "string") return null;
+  for (const reason of BUSINESS_RULE_REASONS) {
+    if (error.message.includes(reason)) return reason;
+  }
+  return null;
+}
+
+export function isStaleRoutePlanError(error: unknown): boolean {
+  const reason = extractBusinessRuleReason(error);
+  return (
+    reason === "ROUTE_INPUT_OR_PLAN_CHANGED" ||
+    reason === "ROUTE_INPUT_CHANGED"
+  );
+}
+
 export function tripError(error: unknown, t: Translate): string {
   if (!isApiError(error)) {
     if (
@@ -20,6 +52,11 @@ export function tripError(error: unknown, t: Translate): string {
       return t("transport.errors.unknownOutcome");
     }
     return t("transport.errors.generic");
+  }
+
+  const ruleReason = extractBusinessRuleReason(error);
+  if (ruleReason) {
+    return t(`transport.errors.rules.${ruleReason}`);
   }
 
   if (

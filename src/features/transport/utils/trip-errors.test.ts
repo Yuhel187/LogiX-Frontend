@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
-import { tripError, tripOutcomeUnknown } from "./trip-errors";
+import {
+  extractBusinessRuleReason,
+  isStaleRoutePlanError,
+  tripError,
+  tripOutcomeUnknown,
+} from "./trip-errors";
 
 const translate = (key: string) => key;
 
@@ -44,6 +49,29 @@ describe("Transport error mapping", () => {
     expect(tripOutcomeUnknown(new ApiError(409, "conflict"))).toBe(false);
     expect(tripError(new ApiError(0, "offline"), translate)).toBe(
       "transport.errors.unknownOutcome"
+    );
+  });
+
+  it("maps specific business rule violation reasons to actionable messages", () => {
+    const staleErr = new ApiError(
+      409,
+      "Business rule violated: ROUTE_INPUT_OR_PLAN_CHANGED",
+      "BUSINESS_RULE_VIOLATION"
+    );
+    expect(extractBusinessRuleReason(staleErr)).toBe("ROUTE_INPUT_OR_PLAN_CHANGED");
+    expect(isStaleRoutePlanError(staleErr)).toBe(true);
+    expect(tripError(staleErr, translate)).toBe(
+      "transport.errors.rules.ROUTE_INPUT_OR_PLAN_CHANGED"
+    );
+
+    const capacityErr = new ApiError(
+      409,
+      "Business rule violated: TRIP_CAPACITY_EXCEEDED",
+      "BUSINESS_RULE_VIOLATION"
+    );
+    expect(isStaleRoutePlanError(capacityErr)).toBe(false);
+    expect(tripError(capacityErr, translate)).toBe(
+      "transport.errors.rules.TRIP_CAPACITY_EXCEEDED"
     );
   });
 });
