@@ -14,8 +14,8 @@ import { toast } from "sonner";
 import { requestNewAccessToken } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { NOTIFICATIONS_ROUTE } from "@/lib/config/routes";
+import { MarkdownContent } from "@/components/shared/markdown-content";
 import { useTranslation } from "@/lib/i18n";
-import { stripMarkdown } from "@/lib/markdown";
 import { NOTIFICATION_PERMISSIONS } from "../constants/notification-permissions";
 import {
   archiveNotificationApi,
@@ -293,7 +293,13 @@ export function NotificationProvider({
       const targetHref =
         safeLink ?? `${NOTIFICATIONS_ROUTE}?id=${encodeURIComponent(item.id)}`;
       const toastOptions = {
-        description: stripMarkdown(item.body),
+        description: item.body.trim() ? (
+          <MarkdownContent
+            content={item.body}
+            variant="compact"
+            className="mt-1 max-h-28 overflow-hidden space-y-1 text-xs text-muted-foreground [&_p]:leading-snug [&_li]:leading-snug"
+          />
+        ) : undefined,
         action: {
           label: t("notifications.viewDetail"),
           onClick: () => {
