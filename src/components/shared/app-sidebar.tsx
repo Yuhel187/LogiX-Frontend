@@ -55,7 +55,11 @@ import {
 import { TRANSPORT_PERMISSIONS } from "@/features/transport";
 import { AGENT_CONVERSATION_PERMISSIONS } from "@/features/chat/constants/conversation-permissions";
 import { AUDIT_PERMISSIONS } from "@/features/audit";
-import { NOTIFICATION_BROADCAST_PERMISSIONS } from "@/features/notifications";
+import {
+  NOTIFICATION_BROADCAST_PERMISSIONS,
+  NOTIFICATION_PERMISSIONS,
+} from "@/features/notifications";
+import { AGENT_SCHEDULE_PERMISSIONS } from "@/features/schedules/constants/schedule-permissions";
 
 interface NavItem {
   title: string;
@@ -129,11 +133,16 @@ export function AppSidebar() {
             title: t("notifications.title"),
             href: NOTIFICATIONS_ROUTE,
             icon: Bell,
+            permission: NOTIFICATION_PERMISSIONS.READ,
           },
           {
             title: t("schedules.navTitle"),
             href: SCHEDULES_ROUTE,
             icon: CalendarClock,
+            anyPermissions: [
+              AGENT_SCHEDULE_PERMISSIONS.READ,
+              AGENT_SCHEDULE_PERMISSIONS.MANAGE,
+            ],
           },
           {
             title: t("notifications.broadcast.navTitle"),

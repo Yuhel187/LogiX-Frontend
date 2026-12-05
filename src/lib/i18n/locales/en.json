@@ -159,7 +159,16 @@
       "retry": "Retry",
       "login": "Sign in again",
       "userMenu": "Actions for {name}",
-      "lockAccountSoon": "Lock account (coming soon)"
+      "lockAccountSoon": "Lock account (coming soon)",
+      "lockAccount": "Lock account",
+      "unlockAccount": "Unlock account",
+      "protectedAccount": "Protected administrator account",
+      "lockConfirmTitle": "Confirm account lock",
+      "lockConfirmDescription": "Are you sure you want to lock {name} ({email})? All active sessions will be revoked and the user will be unable to sign in until unlocked.",
+      "unlockConfirmTitle": "Confirm account unlock",
+      "unlockConfirmDescription": "Are you sure you want to unlock {name} ({email})? The user will be able to sign in again.",
+      "lockAccountSuccess": "Locked account {name}.",
+      "unlockAccountSuccess": "Unlocked account {name}."
     },
     "columns": {
       "id": "Reference ID",
@@ -239,6 +248,7 @@
     "actorUnavailable": "User information is no longer available",
     "actorLoadError": "Unable to load the performer's information.",
     "actorDenied": "Your session is invalid or you do not have permission to view the performer's information.",
+    "actorDeniedShort": "No permission to view name",
     "metadataLoadError": "Some warehouse or product names could not be loaded. Please retry.",
     "referenceLoadError": "Unable to load the reference document.",
     "referenceDenied": "You do not have permission to view the reference document",
@@ -359,6 +369,7 @@
       "currentTrips": "Current trips",
       "tripHistory": "Trip history",
       "assignedDriver": "Assigned Driver",
+      "searchLabel": "Search driver",
       "allDrivers": "All Drivers",
       "driverPagination": "Driver selector pages",
       "driverPageSummary": "Driver page {page} of {pages}",
@@ -1539,7 +1550,9 @@
       "conversation": "AI Conversations",
       "model_config": "AI Model Configuration",
       "log": "Audit Trail",
-      "broadcast": "Broadcast Announcements"
+      "broadcast": "Broadcast Announcements",
+      "inbox": "Notification Inbox",
+      "schedule": "AI Automated Schedules"
     },
     "invitations": {
       "title": "Organization Invitations",

@@ -9,6 +9,8 @@ import { useTranslation } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { LOGIN_ROUTE, WORKSPACE_HOME_ROUTE } from "@/lib/config/routes";
 import { SHIPMENT_PERMISSIONS } from "@/features/shipments";
+import { NOTIFICATION_PERMISSIONS } from "@/features/notifications";
+import { AGENT_SCHEDULE_PERMISSIONS } from "@/features/schedules/constants/schedule-permissions";
 import {
   CUSTOMER_READ_ANY_PERMISSIONS,
   DRIVER_PERMISSIONS,
@@ -59,6 +61,17 @@ const ROUTE_PERMISSIONS: RoutePermissionRule[] = [
   {
     pattern: /^\/forecast(?:\/|$)/,
     anyPermissions: ["forecast:read", "forecast:run"],
+  },
+  {
+    pattern: /^\/notifications(?:\/|$)/,
+    permission: NOTIFICATION_PERMISSIONS.READ,
+  },
+  {
+    pattern: /^\/schedules(?:\/|$)/,
+    anyPermissions: [
+      AGENT_SCHEDULE_PERMISSIONS.READ,
+      AGENT_SCHEDULE_PERMISSIONS.MANAGE,
+    ],
   },
   {
     pattern: /^\/master-data\/customers(?:\/|$)/,

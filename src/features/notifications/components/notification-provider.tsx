@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth";
 import { NOTIFICATIONS_ROUTE } from "@/lib/config/routes";
 import { useTranslation } from "@/lib/i18n";
 import { stripMarkdown } from "@/lib/markdown";
+import { NOTIFICATION_PERMISSIONS } from "../constants/notification-permissions";
 import {
   archiveNotificationApi,
   getUnreadCountApi,
@@ -88,12 +89,15 @@ export function NotificationProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, activeTenant, isAuthenticated, tenantTransition } = useAuth();
+  const { user, activeTenant, isAuthenticated, tenantTransition, hasPermission } =
+    useAuth();
   const { t } = useTranslation();
   const router = useRouter();
+  const canReadNotifications = hasPermission(NOTIFICATION_PERMISSIONS.READ);
 
   const activeSessionKey =
     isAuthenticated &&
+    canReadNotifications &&
     user?.id &&
     activeTenant?.id &&
     tenantTransition === "idle"

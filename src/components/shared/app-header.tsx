@@ -26,7 +26,10 @@ import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { LanguageToggle } from "@/components/shared/language-toggle";
 import { GlobalSearchPalette } from "@/components/shared/global-search-palette";
 import { useSidebar } from "@/components/shared/sidebar-context";
-import { NotificationBell } from "@/features/notifications";
+import {
+  NOTIFICATION_PERMISSIONS,
+  NotificationBell,
+} from "@/features/notifications";
 import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { WORKSPACE_HOME_ROUTE } from "@/lib/config/routes";
@@ -35,7 +38,8 @@ export function AppHeader() {
   const pathname = usePathname();
   const { toggleMobile, isCollapsed, toggleCollapse } = useSidebar();
   const { t } = useTranslation();
-  const { user, activeTenant, logout, isSuperAdmin } = useAuth();
+  const { user, activeTenant, logout, isSuperAdmin, hasPermission } = useAuth();
+  const canReadNotifications = hasPermission(NOTIFICATION_PERMISSIONS.READ);
 
   const getPageTitle = () => {
     if (pathname === WORKSPACE_HOME_ROUTE) return t("nav.overview");
@@ -97,7 +101,7 @@ export function AppHeader() {
         <LanguageToggle />
 
         {/* Notifications Dropdown */}
-        <NotificationBell />
+        {canReadNotifications ? <NotificationBell /> : null}
 
         {/* Theme Toggle Button */}
         <ThemeToggle />

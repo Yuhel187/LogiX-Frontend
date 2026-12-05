@@ -159,7 +159,16 @@
       "retry": "Thử lại",
       "login": "Đăng nhập lại",
       "userMenu": "Thao tác với {name}",
-      "lockAccountSoon": "Khóa tài khoản (sắp có)"
+      "lockAccountSoon": "Khóa tài khoản (sắp có)",
+      "lockAccount": "Khóa tài khoản",
+      "unlockAccount": "Mở khóa tài khoản",
+      "protectedAccount": "Tài khoản quản trị được bảo vệ",
+      "lockConfirmTitle": "Xác nhận khóa tài khoản",
+      "lockConfirmDescription": "Bạn có chắc chắn muốn khóa tài khoản {name} ({email})? Tất cả phiên đăng nhập hiện tại sẽ bị thu hồi và người dùng sẽ không thể đăng nhập cho đến khi được mở khóa.",
+      "unlockConfirmTitle": "Xác nhận mở khóa tài khoản",
+      "unlockConfirmDescription": "Bạn có chắc chắn muốn mở khóa tài khoản {name} ({email})? Người dùng sẽ có thể đăng nhập lại vào hệ thống.",
+      "lockAccountSuccess": "Đã khóa tài khoản {name}.",
+      "unlockAccountSuccess": "Đã mở khóa tài khoản {name}."
     },
     "columns": {
       "id": "ID tham chiếu",
@@ -239,6 +248,7 @@
     "actorUnavailable": "Không còn thông tin người dùng",
     "actorLoadError": "Không tải được thông tin người thực hiện.",
     "actorDenied": "Phiên đăng nhập không hợp lệ hoặc bạn không có quyền xem thông tin người thực hiện.",
+    "actorDeniedShort": "Không có quyền xem tên",
     "metadataLoadError": "Một số tên kho hoặc sản phẩm chưa tải được. Vui lòng thử lại.",
     "referenceLoadError": "Không tải được thông tin chứng từ tham chiếu.",
     "referenceDenied": "Bạn không có quyền xem chứng từ tham chiếu",
@@ -359,6 +369,7 @@
       "currentTrips": "Chuyến hiện tại",
       "tripHistory": "Lịch sử chuyến",
       "assignedDriver": "Tài xế được giao",
+      "searchLabel": "Tìm kiếm tài xế",
       "allDrivers": "Tất cả tài xế",
       "driverPagination": "Phân trang bộ chọn tài xế",
       "driverPageSummary": "Trang tài xế {page}/{pages}",
@@ -1539,7 +1550,9 @@
       "conversation": "Hội thoại AI",
       "model_config": "Cấu hình mô hình AI",
       "log": "Nhật ký kiểm toán",
-      "broadcast": "Thông báo Broadcast"
+      "broadcast": "Thông báo Broadcast",
+      "inbox": "Hộp thư thông báo",
+      "schedule": "Lịch tự động AI"
     },
     "invitations": {
       "title": "Lời mời Tham gia Tổ chức",

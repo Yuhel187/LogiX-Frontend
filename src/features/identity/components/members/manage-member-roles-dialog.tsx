@@ -32,6 +32,7 @@ interface ManageMemberRolesDialogProps {
   onOpenChange: (open: boolean) => void;
   member: OrgMember | null;
   tenantId: string;
+  canDemoteOwner?: boolean;
   onSuccess: () => void;
 }
 
@@ -40,6 +41,7 @@ export function ManageMemberRolesDialog({
   onOpenChange,
   member,
   tenantId,
+  canDemoteOwner = false,
   onSuccess,
 }: ManageMemberRolesDialogProps) {
   const { t } = useTranslation();
@@ -49,7 +51,7 @@ export function ManageMemberRolesDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
-  const isOwner = member?.role === "OWNER";
+  const isOwner = member?.role === "OWNER" && !canDemoteOwner;
   const notifyLoadError = useEffectEvent((err: unknown) => {
     toast.error(formatIdentityError(err, t, "tenant.loadRolesError"));
   });

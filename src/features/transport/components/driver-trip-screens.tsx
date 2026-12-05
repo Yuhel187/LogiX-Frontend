@@ -316,11 +316,11 @@ export function DriverTripListScreen() {
           >
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="driver-search-input" className="text-xs font-medium text-muted-foreground">
-                {t("masterData.driver.searchPlaceholder")}
+                {t("transport.driver.searchLabel")}
               </Label>
               <Input
                 id="driver-search-input"
-                aria-label={t("masterData.driver.searchPlaceholder")}
+                aria-label={t("transport.driver.searchLabel")}
                 placeholder={t("masterData.driver.searchPlaceholder")}
                 value={driverSearch}
                 onChange={(event) => {

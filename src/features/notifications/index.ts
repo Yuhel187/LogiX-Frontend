@@ -5,6 +5,7 @@ export {
 } from "./components/notification-provider";
 export { NotificationBell } from "./components/notification-bell";
 export {
+  NOTIFICATION_PERMISSIONS,
   NOTIFICATION_BROADCAST_PERMISSIONS,
   BROADCAST_STATUSES,
   BROADCAST_AUDIENCE_KINDS,

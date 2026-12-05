@@ -51,6 +51,7 @@ import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { stripMarkdown } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
+import { AGENT_SCHEDULE_PERMISSIONS } from "../constants/schedule-permissions";
 import {
   cancelScheduleApi,
   listSchedulesApi,
@@ -88,8 +89,9 @@ function formatShortDateTime(
 
 export function SchedulesScreen() {
   const { t, locale } = useTranslation();
-  const { activeTenant } = useAuth();
+  const { activeTenant, hasPermission } = useAuth();
   const tenantId = activeTenant?.id ?? "";
+  const canManage = hasPermission(AGENT_SCHEDULE_PERMISSIONS.MANAGE);
 
   const [items, setItems] = React.useState<ScheduleItem[]>([]);
   const [loadedScopeKey, setLoadedScopeKey] = React.useState<string>("");
@@ -284,15 +286,17 @@ export function SchedulesScreen() {
               />
               <span>{t("schedules.actions.refresh")}</span>
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setCreateOpen(true)}
-              className="gap-1.5 cursor-pointer"
-            >
-              <Plus className="size-4" />
-              <span>{t("schedules.actions.create")}</span>
-            </Button>
+            {canManage ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setCreateOpen(true)}
+                className="gap-1.5 cursor-pointer"
+              >
+                <Plus className="size-4" />
+                <span>{t("schedules.actions.create")}</span>
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -398,15 +402,17 @@ export function SchedulesScreen() {
                   {t("schedules.emptyDesc")}
                 </p>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setCreateOpen(true)}
-                className="gap-1.5 cursor-pointer"
-              >
-                <Plus className="size-4" />
-                <span>{t("schedules.actions.create")}</span>
-              </Button>
+              {canManage ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setCreateOpen(true)}
+                  className="gap-1.5 cursor-pointer"
+                >
+                  <Plus className="size-4" />
+                  <span>{t("schedules.actions.create")}</span>
+                </Button>
+              ) : null}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -524,7 +530,7 @@ export function SchedulesScreen() {
                             >
                               <History className="size-4" />
                             </Button>
-                            {canPause && (
+                            {canManage && canPause && (
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -537,7 +543,7 @@ export function SchedulesScreen() {
                                 <Pause className="size-4" />
                               </Button>
                             )}
-                            {canResume && (
+                            {canManage && canResume && (
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -550,7 +556,7 @@ export function SchedulesScreen() {
                                 <Play className="size-4" />
                               </Button>
                             )}
-                            {canCancel && (
+                            {canManage && canCancel && (
                               <Button
                                 type="button"
                                 variant="ghost"
