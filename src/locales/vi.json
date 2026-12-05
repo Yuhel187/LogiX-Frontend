@@ -358,7 +358,12 @@
       "stale": "Chuyến đã thay đổi. Hãy tải lại và kiểm tra tuyến trước khi tiếp tục.",
       "history": "Lịch sử duyệt",
       "vehicleSnapshot": "Thông tin xe đã chốt",
-      "driverSnapshot": "Thông tin tài xế đã chốt"
+      "driverSnapshot": "Thông tin tài xế đã chốt",
+      "staleBadge": "Đã cũ",
+      "stalePlanNotice": "Chuyến đã thay đổi thông tin (xe, tài xế hoặc danh sách lô giao) sau khi lập phiên bản tuyến này. Hãy bấm \"Đề xuất tuyến tối ưu\" hoặc \"Lưu tuyến thủ công\" để tạo phiên bản mới trước khi duyệt.",
+      "staleDialogTitle": "Phiên bản tuyến đã lỗi thời",
+      "errorDialogTitle": "Không thể thực hiện thao tác lộ trình",
+      "closeDialog": "Đóng"
     },
     "navTitle": "Chuyến giao",
     "driver": {
@@ -597,7 +602,18 @@
       "intentStorage": "Trình duyệt không thể lưu an toàn mã tham chiếu yêu cầu. Tạm khóa thao tác ghi cho đến khi bộ nhớ hoạt động.",
       "requiredFields": "Hãy chọn kho và nhập thời gian bắt đầu dự kiến hợp lệ.",
       "warehouseLoad": "Không tải được thông tin kho đã chọn.",
-      "assignmentLoad": "Không tải được danh sách xe hoặc tài xế."
+      "assignmentLoad": "Không tải được danh sách xe hoặc tài xế.",
+      "rules": {
+        "ROUTE_INPUT_OR_PLAN_CHANGED": "Thông tin chuyến (xe, tài xế hoặc danh sách lô giao) đã thay đổi sau khi lập phiên bản tuyến này. Hãy bấm \"Đề xuất tuyến tối ưu\" hoặc \"Lưu tuyến thủ công\" để tạo phiên bản mới khớp dữ liệu hiện tại trước khi duyệt.",
+        "ROUTE_INPUT_CHANGED": "Dữ liệu chuyến vừa thay đổi trong lúc lập tuyến. Hãy thử lập lại tuyến với phiên bản mới nhất của chuyến.",
+        "TRIP_RESOURCES_REQUIRED": "Chuyến cần được gán đầy đủ phương tiện và tài xế đang hoạt động trước khi lập hoặc duyệt tuyến.",
+        "TRIP_CAPACITY_EXCEEDED": "Tổng khối lượng hoặc thể tích các lô giao vượt quá tải trọng cho phép của phương tiện đã chọn.",
+        "TRIP_RESOURCE_OR_REQUEST_CONFLICT": "Phương tiện hoặc tài xế đang bận ở một chuyến khác đã duyệt hoặc đang giao. Vui lòng chọn phương tiện/tài xế rảnh.",
+        "TRIP_MANIFEST_CHANGED": "Danh sách lô giao của chuyến vừa thay đổi. Hãy tải lại chuyến và lập lại tuyến trước khi duyệt.",
+        "TRIP_MANIFEST_NOT_READY": "Chuyến chưa có đủ lô giao hợp lệ ở trạng thái sẵn sàng để lập tuyến.",
+        "SHIPMENT_NOT_READY_OR_CLAIM_CHANGED": "Một hoặc nhiều lô giao không còn ở trạng thái sẵn sàng hoặc đã bị gỡ khỏi chuyến. Hãy tải lại chuyến để kiểm tra.",
+        "OPTIMIZER_RESPONSE_INVALID_OR_INFEASIBLE": "Bộ tối ưu tuyến không tìm được phương án hợp lệ với tải trọng và tọa độ hiện tại. Hãy kiểm tra lại sức chứa xe hoặc lưu tuyến thủ công."
+      }
     },
     "assignment": {
       "busyTag": "Đang bận · {tripNumber}",

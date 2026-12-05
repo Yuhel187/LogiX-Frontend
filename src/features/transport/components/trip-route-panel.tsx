@@ -1,8 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, MapPin, RefreshCw } from "lucide-react";
+import { AlertTriangle, ExternalLink, MapPin, RefreshCw } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -24,8 +34,29 @@ import type { RouteApprovalPreview, RoutePlan } from "../schemas/route.schema";
 import type { MutationScope } from "../utils/mutation-intent";
 import { leafletGeometry, routeCoordinate, routePreviewUsable } from "../utils/route-draft";
 import { buildMultiStopGoogleMapsLegs } from "../utils/google-maps-link";
-import { tripError } from "../utils/trip-errors";
+import { isStaleRoutePlanError, tripError } from "../utils/trip-errors";
 import { RouteStopOrder } from "./route-stop-order";
+
+function isRoutePlanStale(
+  plan: RoutePlan,
+  trip: TripDetail,
+  activeStopIds: Set<string>,
+): boolean {
+  if (trip.status !== "DRAFT") return false;
+  const snapshot = plan.inputSnapshot as Record<string, unknown>;
+  if (typeof snapshot.tripVersion === "number" && snapshot.tripVersion !== trip.version) {
+    return true;
+  }
+  if (plan.stops.length !== activeStopIds.size) return true;
+  if (plan.stops.some((stop) => !activeStopIds.has(stop.tripStopId))) return true;
+  if (typeof snapshot.vehicleId === "string" && trip.vehicleId && snapshot.vehicleId !== trip.vehicleId) {
+    return true;
+  }
+  if (typeof snapshot.driverId === "string" && trip.driverId && snapshot.driverId !== trip.driverId) {
+    return true;
+  }
+  return false;
+}
 
 interface TripRoutePanelProps {
   trip: TripDetail;
@@ -56,9 +87,12 @@ function RouteWorkspace({
   const [reopen, setReopen] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState<unknown>(null);
+  const [dismissedError, setDismissedError] = useState<unknown>(null);
   const [now, setNow] = useState(0);
   const changed = useCallback(() => {
     setPreview(null);
+    setPreviewError(null);
+    setDismissedError(null);
     setReopen(false);
     setOrderedIds(null);
     setReason("");
@@ -75,6 +109,14 @@ function RouteWorkspace({
   const loadError = !loading ? result?.error : null;
   const selected = plans.find((plan) => plan.id === (selection ?? trip.approvedRoutePlanId)) ?? plans[0] ?? null;
   const activeStops = trip.stops.filter((stop) => !stop.deletedAt);
+  const activeStopIdSet = useMemo(
+    () => new Set(activeStops.map((stop) => stop.id)),
+    [activeStops],
+  );
+  const selectedStale = selected !== null && isRoutePlanStale(selected, trip, activeStopIdSet);
+  const activeError = loadError ?? previewError ?? command.error ?? optimization.error ?? null;
+  const errorDialogOpen = activeError !== null && activeError !== dismissedError && preview === null && !reopen;
+  const staleErrorActive = isStaleRoutePlanError(activeError);
   const ids = orderedIds ?? selected?.stops.map((stop) => stop.tripStopId) ??
     activeStops.sort((a, b) => a.plannedSequence - b.plannedSequence).map((stop) => stop.id);
   const stops = ids.flatMap((id) => {
@@ -203,13 +245,13 @@ function RouteWorkspace({
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">{t("transport.route.description")}</p>
         {loading ? <p role="status">{t("transport.route.loading")}</p> : null}
-        {loadError || command.error || optimization.error || previewError ? (
+        {activeError ? (
           <Alert variant="destructive"><AlertDescription>
-            {tripError(loadError ?? command.error ?? optimization.error ?? previewError, t)}
+            {tripError(activeError, t)}
           </AlertDescription></Alert>
         ) : null}
-        {command.message ? <Alert role="status"><AlertDescription>{t(command.message)}</AlertDescription></Alert> : null}
-        {optimization.message ? <Alert role="status"><AlertDescription>{t(optimization.message)}</AlertDescription></Alert> : null}
+        {!activeError && command.message ? <Alert role="status"><AlertDescription>{t(command.message)}</AlertDescription></Alert> : null}
+        {!activeError && optimization.message ? <Alert role="status"><AlertDescription>{t(optimization.message)}</AlertDescription></Alert> : null}
         {optimization.intent.intent ? <Alert><AlertDescription className="space-y-2">
           <p>{t("transport.route.optimizerUnknown")}</p>
           <Button variant="outline" disabled={!canOptimize || optimization.busy || command.locked || !optimization.canRecover}
@@ -278,9 +320,16 @@ function RouteWorkspace({
               <SelectContent>{plans.map((plan) => (
                 <SelectItem key={plan.id} value={plan.id}>
                   {t("transport.route.version", { version: plan.planVersion })} · {t(`transport.route.${plan.source}`)}
+                  {isRoutePlanStale(plan, trip, activeStopIdSet) ? ` (${t("transport.route.staleBadge")})` : ""}
                 </SelectItem>
               ))}</SelectContent>
             </Select>
+            {selectedStale ? (
+              <Alert>
+                <AlertTriangle className="size-4 text-amber-500" aria-hidden="true" />
+                <AlertDescription>{t("transport.route.stalePlanNotice")}</AlertDescription>
+              </Alert>
+            ) : null}
           </div>
         ) : null}
         {selected ? (
@@ -353,9 +402,11 @@ function RouteWorkspace({
               <Button disabled={!previewValid || command.locked || disabled || !canApprove}
                 onClick={() => {
                   if (!preview || !routePreviewUsable(preview, trip.version, Date.now())) return;
-                  const input = { expectedVersion: preview.expectedVersion, planId: preview.planId,
+                  const input = {
+                    expectedVersion: preview.expectedVersion, planId: preview.planId,
                     planVersion: preview.planVersion, inputHash: preview.inputHash,
-                    previewToken: preview.previewToken, confirmed: true as const };
+                    previewToken: preview.previewToken, confirmed: true as const
+                  };
                   void command.run(preview.action === "OVERRIDE" && preview.reason
                     ? { kind: "override", input: { ...input, orderedStopIds: preview.orderedStopIds, reason: preview.reason } }
                     : { kind: "approve", input });
@@ -378,6 +429,82 @@ function RouteWorkspace({
               </Button></DialogFooter>
           </DialogContent>
         </Dialog>
+        <AlertDialog
+          open={errorDialogOpen}
+          onOpenChange={(open) => {
+            if (!open) {
+              setDismissedError(activeError);
+              setPreviewError(null);
+            }
+          }}
+        >
+          <AlertDialogContent className="sm:max-w-lg">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2">
+                <AlertTriangle className="size-5 shrink-0 text-destructive" aria-hidden="true" />
+                <span>
+                  {t(staleErrorActive ? "transport.route.staleDialogTitle" : "transport.route.errorDialogTitle")}
+                </span>
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-sm leading-relaxed">
+                {activeError ? tripError(activeError, t) : ""}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="flex-wrap gap-2">
+              <AlertDialogCancel
+                onClick={() => {
+                  setDismissedError(activeError);
+                  setPreviewError(null);
+                }}
+              >
+                {t("transport.route.closeDialog")}
+              </AlertDialogCancel>
+              {staleErrorActive && trip.status === "DRAFT" && canApprove && stops.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={editLocked}
+                  onClick={() => {
+                    setDismissedError(activeError);
+                    setPreviewError(null);
+                    void command.run({
+                      kind: "manual",
+                      input: { expectedTripVersion: trip.version, orderedStopIds: ids },
+                    });
+                  }}
+                >
+                  {t("transport.route.manual")}
+                </Button>
+              ) : null}
+              {staleErrorActive && trip.status === "DRAFT" && canOptimize && stops.length > 0 ? (
+                <AlertDialogAction
+                  disabled={editLocked || optimization.locked}
+                  onClick={() => {
+                    setDismissedError(activeError);
+                    setPreviewError(null);
+                    void optimization.run({
+                      kind: "optimize",
+                      input: { expectedTripVersion: trip.version },
+                    });
+                  }}
+                >
+                  {t("transport.route.optimize")}
+                </AlertDialogAction>
+              ) : !staleErrorActive ? (
+                <AlertDialogAction
+                  onClick={() => {
+                    setDismissedError(activeError);
+                    setPreviewError(null);
+                    setRetry((value) => value + 1);
+                    onReload();
+                  }}
+                >
+                  {t("transport.actions.refresh")}
+                </AlertDialogAction>
+              ) : null}
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   );
