@@ -45,7 +45,13 @@ import {
 } from "@/lib/config/routes";
 import { ORDER_PERMISSIONS } from "@/features/orders";
 import { SHIPMENT_PERMISSIONS } from "@/features/shipments";
-import { DRIVER_PERMISSIONS } from "@/features/master-data";
+import {
+  CUSTOMER_READ_ANY_PERMISSIONS,
+  DRIVER_PERMISSIONS,
+  PRODUCT_READ_ANY_PERMISSIONS,
+  VEHICLE_READ_ANY_PERMISSIONS,
+  WAREHOUSE_READ_ANY_PERMISSIONS,
+} from "@/features/master-data";
 import { TRANSPORT_PERMISSIONS } from "@/features/transport";
 import { AGENT_CONVERSATION_PERMISSIONS } from "@/features/chat/constants/conversation-permissions";
 import { AUDIT_PERMISSIONS } from "@/features/audit";
@@ -147,21 +153,25 @@ export function AppSidebar() {
             title: t("masterData.customer.title"),
             href: "/master-data/customers",
             icon: Contact,
+            anyPermissions: [...CUSTOMER_READ_ANY_PERMISSIONS],
           },
           {
             title: t("masterData.warehouse.title"),
             href: "/master-data/warehouses",
             icon: Warehouse,
+            anyPermissions: [...WAREHOUSE_READ_ANY_PERMISSIONS],
           },
           {
             title: t("masterData.product.title"),
             href: "/master-data/products",
             icon: Package,
+            anyPermissions: [...PRODUCT_READ_ANY_PERMISSIONS],
           },
           {
             title: t("masterData.vehicle.title"),
             href: "/master-data/vehicles",
             icon: Truck,
+            anyPermissions: [...VEHICLE_READ_ANY_PERMISSIONS],
           },
           {
             title: t("masterData.driver.title"),

@@ -24,3 +24,4 @@ export * from "./api/drivers.api";
 export * from "./api/customers.api";
 export * from "./utils/master-data-cache";
 export * from "./constants/driver-permissions";
+export * from "./constants/master-data-permissions";

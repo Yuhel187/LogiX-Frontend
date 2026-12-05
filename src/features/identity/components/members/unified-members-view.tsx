@@ -91,30 +91,35 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
   // Load both active members and invitations
-  const loadData = useCallback(async () => {
-    setLoadError(false);
-    try {
-      const [membersData, invitationsData] = await Promise.all([
-        getOrganizationMembersApi(tenantId),
-        getInvitationsApi(undefined, tenantId),
-      ]);
-      setMembers(membersData);
-      setInvitations(invitationsData);
-      setNow(Date.now());
-      return true;
-    } catch (err: unknown) {
-      setLoadError(true);
-      const msg = formatIdentityError(err, t, "tenant.loadMembersError");
-      toast.error(msg);
-      return false;
-    }
-  }, [tenantId, t]);
+  const loadData = useCallback(
+    async (isCancelled?: () => boolean) => {
+      if (!isCancelled?.()) setLoadError(false);
+      try {
+        const [membersData, invitationsData] = await Promise.all([
+          getOrganizationMembersApi(tenantId),
+          getInvitationsApi(undefined, tenantId),
+        ]);
+        if (isCancelled?.()) return false;
+        setMembers(membersData);
+        setInvitations(invitationsData);
+        setNow(Date.now());
+        return true;
+      } catch (err: unknown) {
+        if (isCancelled?.()) return false;
+        setLoadError(true);
+        const msg = formatIdentityError(err, t, "tenant.loadMembersError");
+        toast.error(msg, { id: "members-load-error" });
+        return false;
+      }
+    },
+    [tenantId, t],
+  );
 
   useEffect(() => {
     let isMounted = true;
     (async () => {
       setIsLoading(true);
-      await loadData();
+      await loadData(() => !isMounted);
       if (isMounted) setIsLoading(false);
     })();
     return () => {

@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
+import { MASTER_DATA_PERMISSIONS } from "../../constants/master-data-permissions";
 import { listProductsApi, setProductStatusApi } from "../../api/products.api";
 import type { Product } from "../../schemas/product.schema";
 import { ResourcePage } from "../shared/resource-page";
@@ -13,7 +15,9 @@ import { StatusToggleDialog } from "../shared/status-toggle-dialog";
 import { ProductFormDialog } from "./product-form-dialog";
 
 export function ProductsScreen() {
+  const { hasPermission } = useAuth();
   const { t } = useTranslation();
+  const canManage = hasPermission(MASTER_DATA_PERMISSIONS.productManage);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [statusTarget, setStatusTarget] = useState<Product | null>(null);
@@ -51,27 +55,30 @@ export function ProductsScreen() {
   ];
 
   const buildActions = useCallback(
-    (): ResourceRowAction<Product>[] => [
-      {
-        label: t("common.edit"),
-        onSelect: (row) => {
-          setEditing(row);
-          setFormOpen(true);
-        },
-      },
-      {
-        label: t("masterData.disable"),
-        destructive: true,
-        hidden: (row) => row.status !== "ACTIVE",
-        onSelect: (row) => setStatusTarget(row),
-      },
-      {
-        label: t("masterData.enable"),
-        hidden: (row) => row.status !== "INACTIVE",
-        onSelect: (row) => setStatusTarget(row),
-      },
-    ],
-    [t]
+    (): ResourceRowAction<Product>[] =>
+      canManage
+        ? [
+            {
+              label: t("common.edit"),
+              onSelect: (row) => {
+                setEditing(row);
+                setFormOpen(true);
+              },
+            },
+            {
+              label: t("masterData.disable"),
+              destructive: true,
+              hidden: (row) => row.status !== "ACTIVE",
+              onSelect: (row) => setStatusTarget(row),
+            },
+            {
+              label: t("masterData.enable"),
+              hidden: (row) => row.status !== "INACTIVE",
+              onSelect: (row) => setStatusTarget(row),
+            },
+          ]
+        : [],
+    [canManage, t]
   );
 
   return (
@@ -81,6 +88,7 @@ export function ProductsScreen() {
       searchPlaceholder={t("masterData.product.searchPlaceholder")}
       emptyMessage={t("masterData.product.empty")}
       createLabel={t("masterData.product.create")}
+      canCreate={canManage}
       columns={columns}
       fetchPage={listProductsApi}
       buildActions={buildActions}
