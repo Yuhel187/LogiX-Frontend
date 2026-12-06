@@ -30,7 +30,7 @@ import {
 } from "@/features/master-data";
 import { listWarehousesApi } from "@/features/master-data/api/warehouses.api";
 import { listProductsApi } from "@/features/master-data/api/products.api";
-import { getBalanceApi } from "@/features/inventory/api/inventory.api";
+import { getBalanceApi, listBalancesApi } from "@/features/inventory/api/inventory.api";
 import type {
   ForecastCatalogProduct,
   ForecastCatalogWarehouse,
@@ -163,19 +163,35 @@ export function ForecastScreen() {
     const currentProduct = products.find((p) => p.id === productId);
 
     async function executeForecast() {
+      const balancesByProductId = new Map<string, number>();
       let availableStock = 0;
+
       if (canReadStock) {
         try {
-          const balance = await getBalanceApi(warehouseId, productId);
-          if (balance && balance.availableQuantity !== undefined) {
-            availableStock = Number(balance.availableQuantity);
+          const balancesRes = await listBalancesApi({ warehouseId, pageSize: 100 });
+          for (const b of balancesRes.items) {
+            balancesByProductId.set(b.productId, Number(b.availableQuantity));
           }
         } catch {
-          availableStock = 0;
+          // Fall back to single balance lookup below
+        }
+
+        if (balancesByProductId.has(productId)) {
+          availableStock = balancesByProductId.get(productId) ?? 0;
+        } else {
+          try {
+            const balance = await getBalanceApi(warehouseId, productId);
+            if (balance && balance.availableQuantity !== undefined) {
+              availableStock = Number(balance.availableQuantity);
+              balancesByProductId.set(productId, availableStock);
+            }
+          } catch {
+            availableStock = 0;
+          }
         }
       }
 
-      return Promise.all([
+      const [runRes, riskRes] = await Promise.all([
         triggerForecastRun({
           warehouseId,
           productId,
@@ -187,6 +203,54 @@ export function ForecastScreen() {
         }),
         fetchStockoutRisks(warehouseId, horizonDays),
       ]);
+
+      const productsById = new Map(products.map((p) => [p.id, p]));
+      const riskPriority: Record<string, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+
+      const enrichedItems = riskRes.items
+        .map((item) => {
+          const matchedProduct = productsById.get(item.product_id);
+          const resolvedStock = balancesByProductId.has(item.product_id)
+            ? (balancesByProductId.get(item.product_id) ?? 0)
+            : item.available_stock;
+          const shortfall = Math.max(
+            0,
+            Number((item.total_predicted_demand - resolvedStock).toFixed(1))
+          );
+          const safetyShortfall = Math.max(
+            0,
+            Number((item.total_upper_bound_demand - resolvedStock).toFixed(1))
+          );
+          const recommendedReplenishment = Math.max(shortfall, safetyShortfall);
+          const riskLevel = shortfall > 0 ? "HIGH" : safetyShortfall > 0 ? "MEDIUM" : "LOW";
+
+          return {
+            ...item,
+            warehouse_name: item.warehouse_name || currentWarehouse?.name || "",
+            sku_code: item.sku_code || matchedProduct?.sku || "",
+            product_name: item.product_name || matchedProduct?.name || "",
+            available_stock: resolvedStock,
+            shortfall_quantity: shortfall,
+            recommended_replenishment: recommendedReplenishment,
+            risk_level: riskLevel,
+          };
+        })
+        .sort((a, b) => {
+          const pDiff = (riskPriority[a.risk_level] ?? 3) - (riskPriority[b.risk_level] ?? 3);
+          if (pDiff !== 0) return pDiff;
+          if (b.recommended_replenishment !== a.recommended_replenishment) {
+            return b.recommended_replenishment - a.recommended_replenishment;
+          }
+          return a.sku_code.localeCompare(b.sku_code);
+        });
+
+      const enrichedRisks: StockoutRisksResponse = {
+        ...riskRes,
+        at_risk_count: enrichedItems.filter((it) => it.risk_level !== "LOW").length,
+        items: enrichedItems,
+      };
+
+      return [runRes, enrichedRisks] as const;
     }
 
     executeForecast()
