@@ -5,7 +5,7 @@ import {
 import type { ShipmentSummary } from "../schemas/shipment.schema";
 
 export function shipmentActions(
-  shipment: Pick<ShipmentSummary, "status" | "dispatchIntent">,
+  shipment: Pick<ShipmentSummary, "status" | "dispatchIntent" | "assignedTripId">,
   hasPermission: (permission: string) => boolean
 ): ShipmentAction[] {
   if (shipment.dispatchIntent?.status === "PENDING") return [];
@@ -15,6 +15,7 @@ export function shipmentActions(
     case "PICKING":
       return hasPermission(P.update) ? ["mark-ready"] : [];
     case "READY_TO_SHIP":
+      if (shipment.assignedTripId) return [];
       return hasPermission(P.dispatch) && hasPermission(P.read)
         ? ["dispatch"]
         : [];

@@ -741,7 +741,7 @@
       "confirmDescription": "Xác nhận thay đổi cho lô giao dưới đây.",
       "start-picking": "Bắt đầu nhặt hàng",
       "mark-ready": "Xác nhận đóng gói",
-      "dispatch": "Xác nhận xuất kho",
+      "dispatch": "Xuất giao trực tiếp (không qua chuyến)",
       "mark-delivered": "Xác nhận đã giao",
       "mark-failed": "Xác nhận giao thất bại"
     },
@@ -752,12 +752,19 @@
       "mark-failed": "Xác nhận giao hàng thất bại và nhập lý do. Thao tác này không hủy đơn hay tự hoàn trả tồn kho."
     },
     "dispatch": {
-      "warning": "Không thể hoàn tác việc xuất kho hoặc hủy đơn sau khi xác nhận. Tồn kho sẽ được trừ khi xử lý hoàn tất. Hãy kiểm tra kỹ lô giao trước khi xác nhận.",
+      "warning": "Thao tác này sẽ xuất kho trực tiếp cho lô giao mà không gán vào chuyến xe nội bộ. Tồn kho sẽ được trừ ngay khi xử lý hoàn tất và không thể hoàn tác.",
       "versions": "Lô giao: lần cập nhật {shipment} · Đơn hàng: lần cập nhật {order}",
       "unknownOutcome": "Nếu mất kết nối, lô giao vẫn có thể đang được xuất kho. Bạn có thể thử lại ngay trong hộp thoại này, hoặc đóng và chọn Làm mới để kiểm tra trạng thái. Không xác nhận xuất kho thêm lần nữa khi lô giao đang được xử lý.",
       "processing": "Đang xử lý xuất kho",
       "processingDescription": "Việc xuất kho chưa có kết quả cuối cùng, nên bạn chưa thể thực hiện thao tác khác với lô giao này. Chọn Làm mới để kiểm tra. Tồn kho có thể chưa được trừ.",
-      "rejected": "Không thể xuất kho lô giao này. Hãy tải dữ liệu mới nhất và kiểm tra trạng thái trước khi thử lại."
+      "rejected": "Không thể xuất kho lô giao này. Hãy tải dữ liệu mới nhất và kiểm tra trạng thái trước khi thử lại.",
+      "directWarningTitle": "Cảnh báo: Xuất giao trực tiếp không qua chuyến xe",
+      "directExamples": "Chỉ dùng cho các trường hợp bàn giao ngoài đội xe nội bộ, ví dụ: khách hàng tự đến kho lấy hàng, gửi chành xe/đối tác vận chuyển ngoài, hoặc bàn giao trực tiếp tại kho.",
+      "directNoTripConsequence": "Sau khi xác nhận, tồn kho sẽ bị trừ ngay và lô giao sẽ KHÔNG thể gán vào bất kỳ chuyến giao nào nữa (cũng không thể hoàn tác hay hủy đơn).",
+      "directFleetAlternative": "Nếu bạn muốn giao bằng đội xe và tài xế nội bộ, hãy đóng hộp thoại này, giữ lô ở trạng thái Sẵn sàng giao rồi vào mục Lộ trình & Chuyến xe để ghép lô vào chuyến.",
+      "directAcknowledge": "Tôi hiểu rõ cảnh báo và xác nhận xuất giao trực tiếp (không qua chuyến xe) cho lô hàng này.",
+      "assignedToTripNotice": "Lô giao này đã được gán vào một chuyến giao. Việc xuất kho sẽ được thực hiện tự động khi xuất phát chuyến.",
+      "viewAssignedTrip": "Xem chuyến giao"
     },
     "errors": {
       "conflict": "Không thể thực hiện thao tác với trạng thái hiện tại. Tải dữ liệu mới nhất trước khi tiếp tục.",

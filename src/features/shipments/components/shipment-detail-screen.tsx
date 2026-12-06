@@ -104,7 +104,13 @@ export function ShipmentDetailScreen({ shipmentId }: { shipmentId: string }) {
           {actions.map((action) => (
             <Button
               key={action}
-              variant={action === "mark-failed" ? "destructive" : "default"}
+              variant={
+                action === "mark-failed"
+                  ? "destructive"
+                  : action === "dispatch"
+                    ? "outline"
+                    : "default"
+              }
               disabled={loading || !!error || recoveryRequired}
               onClick={() =>
                 setSelection({
@@ -143,11 +149,27 @@ export function ShipmentDetailScreen({ shipmentId }: { shipmentId: string }) {
         </Alert>
       ) : null}
       {data.status === "READY_TO_SHIP" ? (
-        <Button variant="outline" asChild>
-          <Link href="/shipments?view=ready">
-            {t("shipments.pickList.openReady")}
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/shipments?view=ready">
+              {t("shipments.pickList.openReady")}
+            </Link>
+          </Button>
+          {data.assignedTripId ? (
+            <Alert className="flex-1 min-w-[260px]">
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{t("shipments.dispatch.assignedToTripNotice")}</span>
+                <Button variant="outline" size="sm" asChild>
+                  <Link
+                    href={`/transport/${encodeURIComponent(data.assignedTripId)}`}
+                  >
+                    {t("shipments.dispatch.viewAssignedTrip")}
+                  </Link>
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : null}
+        </div>
       ) : null}
       {pending ? (
         <Alert>

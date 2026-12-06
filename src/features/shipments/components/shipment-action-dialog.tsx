@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import { isApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
@@ -70,6 +71,7 @@ export function ShipmentActionDialog({
   );
   const [attempt, setAttempt] = useState(0);
   const [reason, setReason] = useState("");
+  const [directDispatchConfirmed, setDirectDispatchConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [unknownOutcome, setUnknownOutcome] = useState(false);
@@ -123,7 +125,7 @@ export function ShipmentActionDialog({
       !allowed ||
       loading ||
       conflict ||
-      (action === "dispatch" && !preview) ||
+      (action === "dispatch" && (!preview || !directDispatchConfirmed)) ||
       (action === "mark-failed" && !reason.trim())
     )
       return;
@@ -234,11 +236,39 @@ export function ShipmentActionDialog({
           </div>
         ) : null}
         {action === "dispatch" ? (
-          <Alert>
-            <AlertDescription>
-              {t("shipments.dispatch.unknownOutcome")}
-            </AlertDescription>
-          </Alert>
+          <div className="space-y-3">
+            <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-200 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400">
+              <AlertTriangle aria-hidden="true" className="size-4" />
+              <AlertTitle className="font-semibold">
+                {t("shipments.dispatch.directWarningTitle")}
+              </AlertTitle>
+              <AlertDescription className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-amber-950/90 dark:text-amber-200/90">
+                <p>{t("shipments.dispatch.directExamples")}</p>
+                <p>{t("shipments.dispatch.directNoTripConsequence")}</p>
+                <p>{t("shipments.dispatch.directFleetAlternative")}</p>
+              </AlertDescription>
+            </Alert>
+            <Alert>
+              <AlertDescription>
+                {t("shipments.dispatch.unknownOutcome")}
+              </AlertDescription>
+            </Alert>
+            <label
+              htmlFor="direct-dispatch-ack"
+              className="flex items-start gap-2.5 rounded-md border border-border/80 bg-muted/40 p-3 text-xs leading-relaxed cursor-pointer select-none"
+            >
+              <Checkbox
+                id="direct-dispatch-ack"
+                checked={directDispatchConfirmed}
+                onCheckedChange={(checked) =>
+                  setDirectDispatchConfirmed(checked === true)
+                }
+                disabled={submitting || !allowed}
+                className="mt-0.5"
+              />
+              <span>{t("shipments.dispatch.directAcknowledge")}</span>
+            </label>
+          </div>
         ) : null}
         {!allowed ? (
           <Alert variant="destructive">
@@ -292,7 +322,8 @@ export function ShipmentActionDialog({
                   !allowed ||
                   submitting ||
                   loading ||
-                  (action === "dispatch" && !preview) ||
+                  (action === "dispatch" &&
+                    (!preview || !directDispatchConfirmed)) ||
                   (action === "mark-failed" && !reason.trim())
                 }
                 onClick={submit}
