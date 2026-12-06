@@ -15,6 +15,7 @@ import { listMovementsApi } from "../api/inventory.api";
 import type { StockMovement } from "../schemas/inventory.schema";
 import { formatQuantity, formatSignedQuantity } from "../utils/quantity";
 import { resolveErrorMessage } from "../utils/error";
+import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { ActorDirectory, ActorLabel } from "@/features/identity/client";
 import { MovementReference, useMovementReferences } from "./movement-reference";
@@ -45,10 +46,16 @@ function MovementHistoryContent({
   const [page, setPage] = React.useState(1);
   const [total, setTotal] = React.useState(0);
   const { t } = useTranslation();
+  const { hasPermission } = useAuth();
+  const canReadStock = hasPermission("inventory:stock:read");
   const references = useMovementReferences(movements);
   const pageSize = 15;
 
+  const effectiveLoading = canReadStock && loading;
+  const effectiveError = !canReadStock ? t("inventory.errors.forbidden") : error;
+
   React.useEffect(() => {
+    if (!canReadStock) return;
     let active = true;
 
     listMovementsApi({
@@ -66,7 +73,7 @@ function MovementHistoryContent({
       })
       .catch((err) => {
         if (active) {
-          setError(resolveErrorMessage(err));
+          setError(resolveErrorMessage(err, t("inventory.errors.forbidden")));
           setLoading(false);
         }
       });
@@ -74,7 +81,7 @@ function MovementHistoryContent({
     return () => {
       active = false;
     };
-  }, [warehouseId, productId, page]);
+  }, [canReadStock, warehouseId, productId, page, t]);
 
   const handlePageChange = (newPage: number) => {
     setLoading(true);
@@ -141,26 +148,26 @@ function MovementHistoryContent({
       </SheetHeader>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
-        {loading && (
+        {effectiveLoading && (
           <div className="py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground text-xs">
             <Loader2 className="size-4 animate-spin" />
             <span>Đang tải lịch sử biến động...</span>
           </div>
         )}
 
-        {!loading && error && (
+        {!effectiveLoading && effectiveError && (
           <div className="rounded-md bg-destructive/10 p-3 text-xs text-destructive">
-            {error}
+            {effectiveError}
           </div>
         )}
 
-        {!loading && !error && movements.length === 0 && (
+        {!effectiveLoading && !effectiveError && movements.length === 0 && (
           <div className="py-12 text-center text-xs text-muted-foreground">
             Chưa có biến động tồn kho nào được ghi nhận.
           </div>
         )}
 
-        {!loading && !error && movements.length > 0 && (
+        {!effectiveLoading && !effectiveError && movements.length > 0 && (
           <ActorDirectory
             actorIds={movements.map((movement) => movement.actorId)}
           >

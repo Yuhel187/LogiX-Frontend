@@ -28,6 +28,7 @@ import {
   BROADCASTS_ROUTE,
   NOTIFICATIONS_ROUTE,
 } from "@/lib/config/routes";
+import { isApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { stripMarkdown } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
@@ -147,12 +148,14 @@ export function NotificationsInboxScreen() {
         setError(null);
         setLoadedScopeKey(scopeKey);
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setError(
-          err instanceof Error && err.message
-            ? err.message
-            : t("notifications.loadError"),
+          isApiError(err) && err.status === 403
+            ? t("admin.errors.forbidden")
+            : err instanceof Error && err.message
+              ? err.message
+              : t("notifications.loadError"),
         );
         setLoadedScopeKey(scopeKey);
       });
@@ -184,11 +187,13 @@ export function NotificationsInboxScreen() {
         return [...prev, ...incoming.filter((i) => !seen.has(i.id))];
       });
       setNextCursor(res.nextCursor);
-    } catch (err) {
+    } catch (err: unknown) {
       setError(
-        err instanceof Error && err.message
-          ? err.message
-          : t("notifications.loadError"),
+        isApiError(err) && err.status === 403
+          ? t("admin.errors.forbidden")
+          : err instanceof Error && err.message
+            ? err.message
+            : t("notifications.loadError"),
       );
     } finally {
       setIsLoadingMore(false);

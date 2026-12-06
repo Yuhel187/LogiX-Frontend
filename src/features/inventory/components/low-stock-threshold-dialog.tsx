@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { updateLowStockThresholdApi } from "../api/inventory.api";
 import {
@@ -73,8 +74,12 @@ function LowStockThresholdForm({
       toast.success(t("inventory.threshold.success"));
       onUpdated();
       onClose();
-    } catch {
-      setError(t("inventory.threshold.saveError"));
+    } catch (err: unknown) {
+      if (isApiError(err) && err.status === 403) {
+        setError(t("inventory.errors.forbidden"));
+      } else {
+        setError(t("inventory.threshold.saveError"));
+      }
     } finally {
       setSubmitting(false);
     }

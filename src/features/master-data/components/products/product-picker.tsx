@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, ShieldAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { formatDecimal } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -20,6 +22,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { listProductsApi } from "../../api/products.api";
+import { PRODUCT_READ_ANY_PERMISSIONS } from "../../constants/master-data-permissions";
 import {
   getCachedProducts,
   resolveProductsByIds,
@@ -46,6 +49,8 @@ export function ProductPicker({
   allLabel,
 }: ProductPickerProps) {
   const { t, locale } = useTranslation();
+  const { hasAnyPermission } = useAuth();
+  const canReadProducts = hasAnyPermission([...PRODUCT_READ_ANY_PERMISSIONS]);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [loading, setLoading] = React.useState(false);
@@ -57,7 +62,10 @@ export function ProductPicker({
     null
   );
   const [searchFailure, setSearchFailure] = React.useState(false);
+  const [forbidden, setForbidden] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
+
+  const isForbidden = !canReadProducts || forbidden;
 
   // Derive selected product without synchronous setState in effect
   const selectedProduct =
@@ -66,12 +74,18 @@ export function ProductPicker({
 
   // Fetch single product asynchronously when value provided and not found yet
   React.useEffect(() => {
-    if (!value || products.some((p) => p.id === value)) return;
+    if (!canReadProducts || !value || products.some((p) => p.id === value))
+      return;
     let active = true;
 
     resolveProductsByIds([value], { forceRefresh: retry > 0 })
       .then((res) => {
         if (!active) return;
+        if (res.forbidden) {
+          setForbidden(true);
+          setSelectedFailure(null);
+          return;
+        }
         const data = res.items[value];
         if (data && !res.failed) {
           setFetchedProduct(data);
@@ -80,18 +94,24 @@ export function ProductPicker({
           setSelectedFailure(value);
         }
       })
-      .catch(() => {
-        if (active) setSelectedFailure(value);
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (isApiError(error) && error.status === 403) {
+          setForbidden(true);
+          setSelectedFailure(null);
+        } else {
+          setSelectedFailure(value);
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [value, products, retry]);
+  }, [canReadProducts, value, products, retry]);
 
   // Fetch products on search query or popover open
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || !canReadProducts) return;
 
     let active = true;
     const trimmed = query.trim();
@@ -113,12 +133,18 @@ export function ProductPicker({
         .then((res) => {
           if (active) {
             setProducts(res.items);
+            setForbidden(false);
             setLoading(false);
           }
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           if (active) {
-            setSearchFailure(true);
+            if (isApiError(error) && error.status === 403) {
+              setForbidden(true);
+              setSearchFailure(false);
+            } else {
+              setSearchFailure(true);
+            }
             setLoading(false);
           }
         });
@@ -128,7 +154,7 @@ export function ProductPicker({
       active = false;
       clearTimeout(timer);
     };
-  }, [open, query, retry]);
+  }, [canReadProducts, open, query, retry]);
 
   const handleSelect = (product: Product) => {
     setFetchedProduct(product);
@@ -152,7 +178,7 @@ export function ProductPicker({
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            disabled={disabled}
+            disabled={disabled || isForbidden}
             className={cn(
               "w-full justify-between font-normal h-8 text-xs",
               !value && "text-muted-foreground",
@@ -220,7 +246,16 @@ export function ProductPicker({
                   <span>{t("pickers.loading")}</span>
                 </div>
               )}
-              {!loading && searchFailure && (
+              {!loading && isForbidden && (
+                <div
+                  role="status"
+                  className="flex items-center gap-1.5 p-3 text-xs text-amber-600 dark:text-amber-400"
+                >
+                  <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span>{t("pickers.product.noPermission")}</span>
+                </div>
+              )}
+              {!loading && !isForbidden && searchFailure && (
                 <div
                   role="alert"
                   className="space-y-2 p-3 text-xs text-destructive"
@@ -235,12 +270,12 @@ export function ProductPicker({
                   </Button>
                 </div>
               )}
-              {!loading && !searchFailure && products.length === 0 && (
+              {!loading && !isForbidden && !searchFailure && products.length === 0 && (
                 <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
                   {t("pickers.product.empty")}
                 </CommandEmpty>
               )}
-              {!loading && !searchFailure && (
+              {!loading && !isForbidden && !searchFailure && (
                 <CommandGroup>
                   {allLabel && (
                     <CommandItem
@@ -300,7 +335,15 @@ export function ProductPicker({
           </Command>
         </PopoverContent>
       </Popover>
-      {selectedFailure === value && value ? (
+      {isForbidden ? (
+        <p
+          role="status"
+          className="mt-1 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400"
+        >
+          <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>{t("pickers.product.noPermission")}</span>
+        </p>
+      ) : selectedFailure === value && value ? (
         <div role="alert" className="mt-1 text-xs text-destructive">
           {t("pickers.product.loadError")}{" "}
           <button

@@ -83,14 +83,32 @@ async function fetchSkuForecastApi(
   }
 }
 
+export interface DashboardPermissions {
+  canReadOrders: boolean;
+  canReadShipments: boolean;
+  canReadTrips: boolean;
+  canReadStock: boolean;
+  canReadWarehouses: boolean;
+  canReadProducts: boolean;
+  canReadForecast: boolean;
+}
+
 export async function fetchDashboardSummaryApi(
   scope: DashboardScope,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  permissions?: DashboardPermissions
 ): Promise<DashboardSummary> {
   const warehouseFilter =
     scope.warehouseId === "all" ? undefined : scope.warehouseId;
+  const allowOrders = permissions?.canReadOrders ?? true;
+  const allowShipments = permissions?.canReadShipments ?? true;
+  const allowTrips = permissions?.canReadTrips ?? true;
+  const allowStock = permissions?.canReadStock ?? true;
+  const allowWarehouses = permissions?.canReadWarehouses ?? true;
+  const allowProducts = permissions?.canReadProducts ?? true;
+  const allowForecast = permissions?.canReadForecast ?? true;
 
-  // 1. Concurrently fetch core domain resources from backend databases
+  // 1. Concurrently fetch permitted domain resources from backend databases
   const [
     ordersResult,
     pendingStockResult,
@@ -101,50 +119,66 @@ export async function fetchDashboardSummaryApi(
     warehousesResult,
     productsResult,
   ] = await Promise.allSettled([
-    listOrdersApi(
-      {
-        warehouseId: warehouseFilter,
-        pageSize: 100,
-      },
-      signal
-    ),
-    listOrdersApi(
-      {
-        warehouseId: warehouseFilter,
-        statuses: ["PENDING_STOCK"],
-        pageSize: 1,
-      },
-      signal
-    ),
-    listOrdersApi(
-      {
-        warehouseId: warehouseFilter,
-        statuses: ["DELIVERY_FAILED"],
-        pageSize: 1,
-      },
-      signal
-    ),
-    listShipmentsApi(
-      {
-        statuses: ["READY_TO_SHIP"],
-        pageSize: 100,
-      },
-      signal
-    ),
-    listTripsApi(
-      {
-        page: 1,
-        pageSize: 50,
-      },
-      signal
-    ),
-    listBalancesApi({
-      warehouseId: warehouseFilter,
-      lowStockOnly: true,
-      pageSize: 50,
-    }),
-    getCachedWarehouses({ page: 1, pageSize: 100 }),
-    getCachedProducts({ page: 1, pageSize: 100 }),
+    allowOrders
+      ? listOrdersApi(
+          {
+            warehouseId: warehouseFilter,
+            pageSize: 100,
+          },
+          signal
+        )
+      : Promise.resolve({ items: [], total: 0 }),
+    allowOrders
+      ? listOrdersApi(
+          {
+            warehouseId: warehouseFilter,
+            statuses: ["PENDING_STOCK"],
+            pageSize: 1,
+          },
+          signal
+        )
+      : Promise.resolve({ items: [], total: 0 }),
+    allowOrders
+      ? listOrdersApi(
+          {
+            warehouseId: warehouseFilter,
+            statuses: ["DELIVERY_FAILED"],
+            pageSize: 1,
+          },
+          signal
+        )
+      : Promise.resolve({ items: [], total: 0 }),
+    allowShipments
+      ? listShipmentsApi(
+          {
+            statuses: ["READY_TO_SHIP"],
+            pageSize: 100,
+          },
+          signal
+        )
+      : Promise.resolve({ items: [], total: 0 }),
+    allowTrips
+      ? listTripsApi(
+          {
+            page: 1,
+            pageSize: 50,
+          },
+          signal
+        )
+      : Promise.resolve({ items: [], total: 0 }),
+    allowStock
+      ? listBalancesApi({
+          warehouseId: warehouseFilter,
+          lowStockOnly: true,
+          pageSize: 50,
+        })
+      : Promise.resolve({ items: [], total: 0 }),
+    allowWarehouses
+      ? getCachedWarehouses({ page: 1, pageSize: 100 })
+      : Promise.resolve({ items: [], total: 0 }),
+    allowProducts
+      ? getCachedProducts({ page: 1, pageSize: 100 })
+      : Promise.resolve({ items: [], total: 0 }),
   ]);
 
   const orders = ordersResult.status === "fulfilled" ? ordersResult.value.items : [];
@@ -293,11 +327,9 @@ export async function fetchDashboardSummaryApi(
   // 8. Meta Prophet Forecast via forecast-service & Live Observations
   const topProduct = products[0];
   const targetWarehouseId = warehouseFilter ?? warehouses[0]?.id;
-  const forecastRun = await fetchSkuForecastApi(
-    targetWarehouseId,
-    topProduct?.id,
-    signal
-  );
+  const forecastRun = allowForecast
+    ? await fetchSkuForecastApi(targetWarehouseId, topProduct?.id, signal)
+    : null;
 
   const forecastPoints: ForecastPoint[] = [];
 

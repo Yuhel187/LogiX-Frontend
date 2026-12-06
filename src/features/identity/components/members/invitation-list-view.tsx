@@ -1,6 +1,9 @@
 "use client";
 
-import { formatIdentityError } from "../../utils/error-formatter";
+import {
+  formatIdentityError,
+  getIdentityErrorKey,
+} from "../../utils/error-formatter";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
@@ -38,6 +41,7 @@ import {
   revokeInvitationApi,
   deleteInvitationApi,
 } from "../../api/invitations.api";
+import { IAM_PERMISSIONS } from "../../schemas/auth.schema";
 import type { InvitationItem } from "../../schemas/invitation.schema";
 import { InviteMemberDialog } from "./invite-member-dialog";
 
@@ -51,20 +55,28 @@ export function InvitationListView({ tenantId }: InvitationListViewProps) {
 
   const [invitations, setInvitations] = useState<InvitationItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
+  const canRead =
+    isSuperAdmin || isOwner || hasPermission(IAM_PERMISSIONS.MEMBER_READ);
   const canManage =
-    isSuperAdmin || isOwner || hasPermission("iam:member:invite");
+    isSuperAdmin || isOwner || hasPermission(IAM_PERMISSIONS.MEMBER_INVITE);
   const effectiveTenantId = tenantId || activeTenant?.id;
 
   const loadInvitations = useCallback(async () => {
+    if (!canRead) {
+      setInvitations([]);
+      setLoadErrorKey("admin.errors.forbidden");
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
-    setLoadFailed(false);
+    setLoadErrorKey(null);
     try {
       const data = await getInvitationsApi(
         statusFilter === "ALL" ? undefined : statusFilter,
@@ -73,15 +85,16 @@ export function InvitationListView({ tenantId }: InvitationListViewProps) {
       setInvitations(data);
       setNow(Date.now());
     } catch (err: unknown) {
-      setLoadFailed(true);
+      setLoadErrorKey(getIdentityErrorKey(err, "phase5.loadFailed"));
       const msg = formatIdentityError(err, t, "phase5.loadInvitationsError");
       toast.error(msg, { id: "invitations-load-error" });
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter, effectiveTenantId, t]);
+  }, [canRead, statusFilter, effectiveTenantId, t]);
 
   useEffect(() => {
+    if (!canRead) return;
     let isMounted = true;
     (async () => {
       try {
@@ -95,7 +108,7 @@ export function InvitationListView({ tenantId }: InvitationListViewProps) {
         }
       } catch (err: unknown) {
         if (isMounted) {
-          setLoadFailed(true);
+          setLoadErrorKey(getIdentityErrorKey(err, "phase5.loadFailed"));
           const msg = formatIdentityError(
             err,
             t,
@@ -113,7 +126,12 @@ export function InvitationListView({ tenantId }: InvitationListViewProps) {
     return () => {
       isMounted = false;
     };
-  }, [statusFilter, effectiveTenantId, t]);
+  }, [canRead, statusFilter, effectiveTenantId, t]);
+
+  const effectiveLoading = canRead && isLoading;
+  const effectiveLoadErrorKey = !canRead
+    ? "admin.errors.forbidden"
+    : loadErrorKey;
 
   const filteredInvitations = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -339,7 +357,7 @@ export function InvitationListView({ tenantId }: InvitationListViewProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading ? (
+            {effectiveLoading ? (
               <TableRow>
                 <TableCell
                   colSpan={6}
@@ -348,14 +366,14 @@ export function InvitationListView({ tenantId }: InvitationListViewProps) {
                   {t("common.loading")}...
                 </TableCell>
               </TableRow>
-            ) : loadFailed ? (
+            ) : effectiveLoadErrorKey ? (
               <TableRow>
                 <TableCell
                   colSpan={6}
                   role="alert"
                   className="p-6 text-sm text-destructive"
                 >
-                  {t("phase5.loadFailed")}
+                  {t(effectiveLoadErrorKey)}
                 </TableCell>
               </TableRow>
             ) : filteredInvitations.length === 0 ? (

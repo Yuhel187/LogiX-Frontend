@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,6 +24,10 @@ import {
   fetchStockoutRisks,
   triggerForecastRun,
 } from "../api/forecast.api";
+import {
+  PRODUCT_READ_ANY_PERMISSIONS,
+  WAREHOUSE_READ_ANY_PERMISSIONS,
+} from "@/features/master-data";
 import { listWarehousesApi } from "@/features/master-data/api/warehouses.api";
 import { listProductsApi } from "@/features/master-data/api/products.api";
 import { getBalanceApi } from "@/features/inventory/api/inventory.api";
@@ -33,6 +38,8 @@ import type {
   StockoutRisksResponse,
 } from "../types";
 import { ForecastChart } from "./forecast-chart";
+import { isApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 
 function safeFormat(val: unknown, decimals = 1, fallback = "-"): string {
@@ -43,8 +50,17 @@ function safeFormat(val: unknown, decimals = 1, fallback = "-"): string {
 
 export function ForecastScreen() {
   const { t } = useTranslation();
+  const { hasPermission, hasAnyPermission } = useAuth();
+  const canReadWarehouses = hasAnyPermission([...WAREHOUSE_READ_ANY_PERMISSIONS]);
+  const canReadProducts = hasAnyPermission([...PRODUCT_READ_ANY_PERMISSIONS]);
+  const canReadStock = hasPermission("inventory:stock:read");
+  const canRunForecast = hasPermission("forecast:run");
   const [warehouses, setWarehouses] = React.useState<ForecastCatalogWarehouse[]>([]);
   const [products, setProducts] = React.useState<ForecastCatalogProduct[]>([]);
+  const [catalogForbidden, setCatalogForbidden] = React.useState<{
+    warehouse: boolean;
+    product: boolean;
+  }>({ warehouse: false, product: false });
   const [isLoadingCatalog, setIsLoadingCatalog] = React.useState<boolean>(true);
 
   const [warehouseId, setWarehouseId] = React.useState<string>("");
@@ -60,11 +76,27 @@ export function ForecastScreen() {
       setIsLoadingCatalog(true);
       try {
         const [whRes, prodRes] = await Promise.allSettled([
-          listWarehousesApi({ pageSize: 100 }),
-          listProductsApi({ pageSize: 100 }),
+          canReadWarehouses
+            ? listWarehousesApi({ pageSize: 100 })
+            : Promise.reject(new Error("FORBIDDEN_WAREHOUSE")),
+          canReadProducts
+            ? listProductsApi({ pageSize: 100 })
+            : Promise.reject(new Error("FORBIDDEN_PRODUCT")),
         ]);
 
         if (cancelled) return;
+
+        const whForbidden =
+          !canReadWarehouses ||
+          (whRes.status === "rejected" &&
+            isApiError(whRes.reason) &&
+            whRes.reason.status === 403);
+        const prodForbidden =
+          !canReadProducts ||
+          (prodRes.status === "rejected" &&
+            isApiError(prodRes.reason) &&
+            prodRes.reason.status === 403);
+        setCatalogForbidden({ warehouse: whForbidden, product: prodForbidden });
 
         if (whRes.status === "fulfilled" && whRes.value.items && whRes.value.items.length > 0) {
           const loadedWh = whRes.value.items.map((w) => ({
@@ -99,7 +131,7 @@ export function ForecastScreen() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canReadWarehouses, canReadProducts]);
 
   const requestKey = `${warehouseId}|${productId}|${horizonDays}|${reloadCount}`;
 
@@ -109,6 +141,7 @@ export function ForecastScreen() {
     forecast: ForecastRunResult | null;
     risks: StockoutRisksResponse | null;
     error: string | null;
+    forbidden: boolean;
   } | null>(null);
 
   const isLoading =
@@ -117,6 +150,7 @@ export function ForecastScreen() {
   const forecast = result?.key === requestKey ? result.forecast : null;
   const risks = result?.key === requestKey ? result.risks : null;
   const error = result?.key === requestKey ? result.error : null;
+  const runForbidden = result?.key === requestKey ? result.forbidden : false;
 
   React.useEffect(() => {
     if (isLoadingCatalog || !warehouseId || !productId) {
@@ -130,13 +164,15 @@ export function ForecastScreen() {
 
     async function executeForecast() {
       let availableStock = 0;
-      try {
-        const balance = await getBalanceApi(warehouseId, productId);
-        if (balance && balance.availableQuantity !== undefined) {
-          availableStock = Number(balance.availableQuantity);
+      if (canReadStock) {
+        try {
+          const balance = await getBalanceApi(warehouseId, productId);
+          if (balance && balance.availableQuantity !== undefined) {
+            availableStock = Number(balance.availableQuantity);
+          }
+        } catch {
+          availableStock = 0;
         }
-      } catch {
-        availableStock = 0;
       }
 
       return Promise.all([
@@ -161,13 +197,16 @@ export function ForecastScreen() {
             forecast: runRes,
             risks: riskRes,
             error: null,
+            forbidden: false,
           });
         }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          const message =
-            err instanceof Error
+          const is403 = isApiError(err) && err.status === 403;
+          const message = is403
+            ? t("forecast.errors.forbidden")
+            : err instanceof Error
               ? err.message
               : t("forecast.failedConnect");
           setResult({
@@ -175,6 +214,7 @@ export function ForecastScreen() {
             forecast: null,
             risks: null,
             error: message,
+            forbidden: is403,
           });
         }
       });
@@ -182,7 +222,17 @@ export function ForecastScreen() {
     return () => {
       cancelled = true;
     };
-  }, [isLoadingCatalog, requestKey, warehouseId, productId, horizonDays, warehouses, products, t]);
+  }, [
+    canReadStock,
+    isLoadingCatalog,
+    requestKey,
+    warehouseId,
+    productId,
+    horizonDays,
+    warehouses,
+    products,
+    t,
+  ]);
 
   const handleRecalculate = () => {
     setReloadCount((n) => n + 1);
@@ -241,31 +291,53 @@ export function ForecastScreen() {
             </SelectContent>
           </Select>
 
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8"
-            onClick={handleRecalculate}
-            disabled={isLoading || !warehouseId || !productId}
-          >
-            {isLoading ? t("forecast.calculating") : t("forecast.recalculate")}
-          </Button>
-        </div>
-      </div>
-
-      {/* Error Alert */}
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription className="flex items-center justify-between gap-3">
-            <span>{error}</span>
+          {canRunForecast ? (
             <Button
               variant="outline"
               size="sm"
+              className="h-8"
               onClick={handleRecalculate}
-              disabled={isLoading}
+              disabled={isLoading || !warehouseId || !productId}
             >
-              {t("forecast.retry")}
+              {isLoading ? t("forecast.calculating") : t("forecast.recalculate")}
             </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Catalog Permission Notice */}
+      {!isLoadingCatalog &&
+      (catalogForbidden.warehouse || catalogForbidden.product) ? (
+        <Alert>
+          <ShieldAlert aria-hidden="true" className="size-4" />
+          <AlertDescription>
+            {catalogForbidden.warehouse && catalogForbidden.product
+              ? t("forecast.errors.catalogNoPermission")
+              : catalogForbidden.warehouse
+                ? t("pickers.warehouse.noPermission")
+                : t("pickers.product.noPermission")}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {/* Error Alert */}
+      {error ? (
+        <Alert variant={runForbidden ? "default" : "destructive"}>
+          {runForbidden ? (
+            <ShieldAlert aria-hidden="true" className="size-4" />
+          ) : null}
+          <AlertDescription className="flex items-center justify-between gap-3">
+            <span>{error}</span>
+            {!runForbidden ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRecalculate}
+                disabled={isLoading}
+              >
+                {t("forecast.retry")}
+              </Button>
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -364,11 +436,13 @@ export function ForecastScreen() {
             <ForecastChart points={forecast.forecast_points} />
           ) : (
             <div className="flex h-[300px] items-center justify-center px-4 text-center text-xs text-muted-foreground">
-              {forecast?.status === "INSUFFICIENT_DATA"
-                ? forecast.recommended_action || t("forecast.noForecastData")
-                : !warehouseId || !productId
-                  ? t("forecast.noForecastData")
-                  : t("forecast.chartLoadError")}
+              {runForbidden
+                ? t("forecast.errors.forbidden")
+                : forecast?.status === "INSUFFICIENT_DATA"
+                  ? forecast.recommended_action || t("forecast.noForecastData")
+                  : !warehouseId || !productId
+                    ? t("forecast.noForecastData")
+                    : t("forecast.chartLoadError")}
             </div>
           )}
         </div>

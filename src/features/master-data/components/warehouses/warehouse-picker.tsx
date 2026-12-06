@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, ShieldAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +21,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { listWarehousesApi } from "../../api/warehouses.api";
+import { WAREHOUSE_READ_ANY_PERMISSIONS } from "../../constants/master-data-permissions";
 import {
   getCachedWarehouses,
   resolveWarehousesByIds,
@@ -47,6 +50,8 @@ export function WarehousePicker({
   allLabel,
 }: WarehousePickerProps) {
   const { t } = useTranslation();
+  const { hasAnyPermission } = useAuth();
+  const canReadWarehouses = hasAnyPermission([...WAREHOUSE_READ_ANY_PERMISSIONS]);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [loading, setLoading] = React.useState(false);
@@ -57,7 +62,10 @@ export function WarehousePicker({
     null
   );
   const [searchFailure, setSearchFailure] = React.useState(false);
+  const [forbidden, setForbidden] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
+
+  const isForbidden = !canReadWarehouses || forbidden;
 
   // Compute selected warehouse without synchronous setState in effect
   const selectedWarehouse =
@@ -66,12 +74,18 @@ export function WarehousePicker({
 
   // Fetch single warehouse metadata asynchronously if value provided and not found yet
   React.useEffect(() => {
-    if (!value || warehouses.some((w) => w.id === value)) return;
+    if (!canReadWarehouses || !value || warehouses.some((w) => w.id === value))
+      return;
     let active = true;
 
     resolveWarehousesByIds([value], { forceRefresh: retry > 0 })
       .then((res) => {
         if (!active) return;
+        if (res.forbidden) {
+          setForbidden(true);
+          setSelectedFailure(null);
+          return;
+        }
         const data = res.items[value];
         if (data && !res.failed) {
           setFetchedWarehouse(data);
@@ -80,18 +94,24 @@ export function WarehousePicker({
           setSelectedFailure(value);
         }
       })
-      .catch(() => {
-        if (active) setSelectedFailure(value);
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (isApiError(error) && error.status === 403) {
+          setForbidden(true);
+          setSelectedFailure(null);
+        } else {
+          setSelectedFailure(value);
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [value, warehouses, retry]);
+  }, [canReadWarehouses, value, warehouses, retry]);
 
   // Fetch warehouses on search query or popover open
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || !canReadWarehouses) return;
 
     let active = true;
     const trimmed = query.trim();
@@ -113,12 +133,18 @@ export function WarehousePicker({
         .then((res) => {
           if (active) {
             setWarehouses(res.items);
+            setForbidden(false);
             setLoading(false);
           }
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           if (active) {
-            setSearchFailure(true);
+            if (isApiError(error) && error.status === 403) {
+              setForbidden(true);
+              setSearchFailure(false);
+            } else {
+              setSearchFailure(true);
+            }
             setLoading(false);
           }
         });
@@ -128,7 +154,7 @@ export function WarehousePicker({
       active = false;
       clearTimeout(timer);
     };
-  }, [open, query, retry]);
+  }, [canReadWarehouses, open, query, retry]);
 
   const handleSelect = (warehouse: Warehouse) => {
     setFetchedWarehouse(warehouse);
@@ -153,7 +179,7 @@ export function WarehousePicker({
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            disabled={disabled}
+            disabled={disabled || isForbidden}
             className={cn(
               "w-full justify-between font-normal h-8 text-xs",
               !value && "text-muted-foreground",
@@ -216,7 +242,16 @@ export function WarehousePicker({
                   <span>{t("pickers.loading")}</span>
                 </div>
               )}
-              {!loading && searchFailure && (
+              {!loading && isForbidden && (
+                <div
+                  role="status"
+                  className="flex items-center gap-1.5 p-3 text-xs text-amber-600 dark:text-amber-400"
+                >
+                  <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span>{t("pickers.warehouse.noPermission")}</span>
+                </div>
+              )}
+              {!loading && !isForbidden && searchFailure && (
                 <div
                   role="alert"
                   className="space-y-2 p-3 text-xs text-destructive"
@@ -231,12 +266,12 @@ export function WarehousePicker({
                   </Button>
                 </div>
               )}
-              {!loading && !searchFailure && warehouses.length === 0 && (
+              {!loading && !isForbidden && !searchFailure && warehouses.length === 0 && (
                 <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
                   {t("pickers.warehouse.empty")}
                 </CommandEmpty>
               )}
-              {!loading && !searchFailure && (
+              {!loading && !isForbidden && !searchFailure && (
                 <CommandGroup>
                   {allLabel && (
                     <CommandItem
@@ -296,7 +331,15 @@ export function WarehousePicker({
           </Command>
         </PopoverContent>
       </Popover>
-      {selectedFailure === value && value ? (
+      {isForbidden ? (
+        <p
+          role="status"
+          className="mt-1 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400"
+        >
+          <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>{t("pickers.warehouse.noPermission")}</span>
+        </p>
+      ) : selectedFailure === value && value ? (
         <div role="alert" className="mt-1 text-xs text-destructive">
           {t("pickers.warehouse.loadError")}{" "}
           <button

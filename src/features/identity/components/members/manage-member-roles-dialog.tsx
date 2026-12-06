@@ -1,6 +1,9 @@
 "use client";
 
-import { formatIdentityError } from "../../utils/error-formatter";
+import {
+  formatIdentityError,
+  getIdentityErrorKey,
+} from "../../utils/error-formatter";
 
 import * as React from "react";
 import { useState, useEffect, useEffectEvent } from "react";
@@ -23,7 +26,8 @@ import {
   getMembersApi,
 } from "../../api/roles.api";
 import type { RoleItem, MemberWithRolesItem } from "../../schemas/role.schema";
-import type { OrgMember } from "../../schemas/auth.schema";
+import { IAM_PERMISSIONS, type OrgMember } from "../../schemas/auth.schema";
+import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -45,11 +49,16 @@ export function ManageMemberRolesDialog({
   onSuccess,
 }: ManageMemberRolesDialogProps) {
   const { t } = useTranslation();
+  const { isSuperAdmin, isOwner: isCurrentUserOwner, hasPermission } = useAuth();
+  const canReadRoles =
+    isSuperAdmin ||
+    isCurrentUserOwner ||
+    hasPermission(IAM_PERMISSIONS.ROLE_READ);
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
 
   const isOwner = member?.role === "OWNER" && !canDemoteOwner;
   const notifyLoadError = useEffectEvent((err: unknown) => {
@@ -57,12 +66,12 @@ export function ManageMemberRolesDialog({
   });
 
   useEffect(() => {
-    if (!open || !member) return;
+    if (!open || !member || !canReadRoles) return;
 
     let isMounted = true;
     (async () => {
       setIsLoading(true);
-      setLoadFailed(false);
+      setLoadErrorKey(null);
       setSelectedRoleIds([]);
       setRoles([]);
       try {
@@ -111,7 +120,7 @@ export function ManageMemberRolesDialog({
         }
       } catch (err: unknown) {
         if (isMounted) {
-          setLoadFailed(true);
+          setLoadErrorKey(getIdentityErrorKey(err, "phase5.loadFailed"));
           notifyLoadError(err);
         }
       } finally {
@@ -122,7 +131,11 @@ export function ManageMemberRolesDialog({
     return () => {
       isMounted = false;
     };
-  }, [open, member, tenantId]);
+  }, [canReadRoles, open, member, tenantId]);
+
+  const effectiveLoadErrorKey = !canReadRoles
+    ? "admin.errors.forbidden"
+    : loadErrorKey;
 
   const handleToggleRole = (roleId: string) => {
     if (isOwner) return;
@@ -142,7 +155,7 @@ export function ManageMemberRolesDialog({
   };
 
   const handleSave = async () => {
-    if (!member || loadFailed || isLoading) return;
+    if (!member || Boolean(effectiveLoadErrorKey) || isLoading) return;
 
     if (isOwner) {
       toast.error(t("tenant.ownerProtectionNotice"));
@@ -173,9 +186,9 @@ export function ManageMemberRolesDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg p-6 rounded-2xl">
-        {loadFailed && (
+        {effectiveLoadErrorKey && (
           <p role="alert" className="text-sm text-destructive">
-            {t("phase5.loadFailed")}
+            {t(effectiveLoadErrorKey)}
           </p>
         )}
         <DialogHeader>
@@ -341,7 +354,7 @@ export function ManageMemberRolesDialog({
               disabled={
                 isSubmitting ||
                 isLoading ||
-                loadFailed ||
+                Boolean(effectiveLoadErrorKey) ||
                 selectedRoleIds.length === 0
               }
               className="h-10 px-5 rounded-xl font-semibold gap-2 cursor-pointer shadow-xs bg-emerald-600 hover:bg-emerald-500 text-white text-sm"

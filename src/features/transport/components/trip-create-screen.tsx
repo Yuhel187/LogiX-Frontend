@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { ArrowLeft, RefreshCw, ShieldAlert } from "lucide-react";
 import {
   getWarehouseApi,
+  WAREHOUSE_READ_ANY_PERMISSIONS,
   WarehousePicker,
 } from "@/features/master-data";
 import type { Warehouse } from "@/features/master-data";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { TRANSPORT_PERMISSIONS } from "../constants/transport-permissions";
@@ -33,7 +35,7 @@ function toLocalDateTime(value: string): string {
 export function TripCreateScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { activeTenant, user, hasPermission } = useAuth();
+  const { activeTenant, user, hasPermission, hasAnyPermission } = useAuth();
   const [warehouseId, setWarehouseId] = useState("");
   const [plannedStartAt, setPlannedStartAt] = useState("");
   const [vehicleId, setVehicleId] = useState<string | null>(null);
@@ -41,6 +43,7 @@ export function TripCreateScreen() {
   const [assignmentViolation, setAssignmentViolation] = useState(false);
   const [warehouse, setWarehouse] = useState<Warehouse | null>(null);
   const [warehouseFailed, setWarehouseFailed] = useState(false);
+  const [warehouseForbidden, setWarehouseForbidden] = useState(false);
   const [warehouseRetry, setWarehouseRetry] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [unknownOutcome, setUnknownOutcome] = useState(false);
@@ -52,6 +55,7 @@ export function TripCreateScreen() {
   const scope = useMemo(() => ({ tenantId, userId }), [tenantId, userId]);
   const intent = useMutationIntent(scope, "trip:create");
   const canCreate = hasPermission(TRANSPORT_PERMISSIONS.tripCreate);
+  const canReadWarehouses = hasAnyPermission([...WAREHOUSE_READ_ANY_PERMISSIONS]);
 
   useEffect(() => {
     const savedIntent = intent.intent;
@@ -84,7 +88,7 @@ export function TripCreateScreen() {
   }, [intent.intent, intent.ready]);
 
   useEffect(() => {
-    if (!warehouseId) {
+    if (!warehouseId || !canReadWarehouses) {
       return;
     }
     let current = true;
@@ -93,18 +97,21 @@ export function TripCreateScreen() {
         if (current) {
           setWarehouse(value);
           setWarehouseFailed(false);
+          setWarehouseForbidden(false);
         }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (current) {
+          const forbidden = isApiError(err) && err.status === 403;
           setWarehouse(null);
-          setWarehouseFailed(true);
+          setWarehouseFailed(!forbidden);
+          setWarehouseForbidden(forbidden);
         }
       });
     return () => {
       current = false;
     };
-  }, [warehouseId, warehouseRetry]);
+  }, [canReadWarehouses, warehouseId, warehouseRetry]);
 
   const editable =
     canCreate &&
@@ -249,7 +256,12 @@ export function TripCreateScreen() {
             disabled={!editable}
           />
 
-          {warehouseFailed ? (
+          {warehouseId && (!canReadWarehouses || warehouseForbidden) ? (
+            <Alert>
+              <ShieldAlert aria-hidden="true" className="size-4" />
+              <AlertDescription>{t("pickers.warehouse.noPermission")}</AlertDescription>
+            </Alert>
+          ) : warehouseFailed ? (
             <Alert variant="destructive">
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                 {t("transport.errors.warehouseLoad")}

@@ -46,7 +46,13 @@ import { listWarehousesApi } from "@/features/master-data/api/warehouses.api";
 import { listProductsApi } from "@/features/master-data/api/products.api";
 import { listCustomersApi } from "@/features/master-data/api/customers.api";
 import { listVehiclesApi } from "@/features/master-data/api/vehicles.api";
-import { DRIVER_PERMISSIONS } from "@/features/master-data";
+import {
+  CUSTOMER_READ_ANY_PERMISSIONS,
+  DRIVER_PERMISSIONS,
+  PRODUCT_READ_ANY_PERMISSIONS,
+  VEHICLE_READ_ANY_PERMISSIONS,
+  WAREHOUSE_READ_ANY_PERMISSIONS,
+} from "@/features/master-data";
 
 interface PaletteItem {
   id: string;
@@ -97,6 +103,16 @@ export function GlobalSearchPalette() {
     isSuperAdmin || hasPermission(TRANSPORT_PERMISSIONS.driverRead);
   const canReadDrivers =
     isSuperAdmin || hasPermission(DRIVER_PERMISSIONS.read);
+  const canReadWarehouses =
+    isSuperAdmin || hasAnyPermission([...WAREHOUSE_READ_ANY_PERMISSIONS]);
+  const canReadProducts =
+    isSuperAdmin || hasAnyPermission([...PRODUCT_READ_ANY_PERMISSIONS]);
+  const canReadCustomers =
+    isSuperAdmin || hasAnyPermission([...CUSTOMER_READ_ANY_PERMISSIONS]);
+  const canReadVehicles =
+    isSuperAdmin || hasAnyPermission([...VEHICLE_READ_ANY_PERMISSIONS]);
+  const canReadForecast =
+    isSuperAdmin || hasAnyPermission(["forecast:read", "forecast:run"]);
   const canReadInventory =
     isSuperAdmin ||
     hasAnyPermission([
@@ -216,10 +232,18 @@ export function GlobalSearchPalette() {
                   controller.signal
                 )
               : Promise.resolve(null),
-            listWarehousesApi({ q: trimmed, pageSize: 3 }),
-            listProductsApi({ q: trimmed, pageSize: 3 }),
-            listCustomersApi({ q: trimmed, pageSize: 3 }),
-            listVehiclesApi({ q: trimmed, pageSize: 3 }),
+            canReadWarehouses
+              ? listWarehousesApi({ q: trimmed, pageSize: 3 })
+              : Promise.resolve(null),
+            canReadProducts
+              ? listProductsApi({ q: trimmed, pageSize: 3 })
+              : Promise.resolve(null),
+            canReadCustomers
+              ? listCustomersApi({ q: trimmed, pageSize: 3 })
+              : Promise.resolve(null),
+            canReadVehicles
+              ? listVehiclesApi({ q: trimmed, pageSize: 3 })
+              : Promise.resolve(null),
           ]);
 
           if (controller.signal.aborted) return;
@@ -367,6 +391,10 @@ export function GlobalSearchPalette() {
     canReadOrders,
     canReadShipments,
     canReadTrips,
+    canReadWarehouses,
+    canReadProducts,
+    canReadCustomers,
+    canReadVehicles,
     closeAndNavigate,
     t,
   ]);
@@ -451,7 +479,7 @@ export function GlobalSearchPalette() {
         href: "/forecast",
         keywords: "forecast demand prophet du bao nhu cau ton kho ai",
         icon: TrendingUp,
-        allowed: true,
+        allowed: canReadForecast,
       },
       {
         id: "nav-warehouses",
@@ -459,7 +487,7 @@ export function GlobalSearchPalette() {
         href: "/master-data/warehouses",
         keywords: "warehouses kho hang dia chi",
         icon: Warehouse,
-        allowed: true,
+        allowed: canReadWarehouses,
       },
       {
         id: "nav-products",
@@ -467,7 +495,7 @@ export function GlobalSearchPalette() {
         href: "/master-data/products",
         keywords: "products sku san pham hang hoa",
         icon: Package,
-        allowed: true,
+        allowed: canReadProducts,
       },
       {
         id: "nav-customers",
@@ -475,7 +503,7 @@ export function GlobalSearchPalette() {
         href: "/master-data/customers",
         keywords: "customers khach hang doi tac",
         icon: Contact,
-        allowed: true,
+        allowed: canReadCustomers,
       },
       {
         id: "nav-vehicles",
@@ -483,7 +511,7 @@ export function GlobalSearchPalette() {
         href: "/master-data/vehicles",
         keywords: "vehicles trucks phuong tien xe tai bien so",
         icon: Truck,
-        allowed: true,
+        allowed: canReadVehicles,
       },
       {
         id: "nav-drivers",
@@ -566,6 +594,11 @@ export function GlobalSearchPalette() {
     canReadTrips,
     canCreateTrips,
     canReadDriverTrips,
+    canReadWarehouses,
+    canReadProducts,
+    canReadCustomers,
+    canReadVehicles,
+    canReadForecast,
     canReadInventory,
     canReadDrivers,
     isSuperAdmin,

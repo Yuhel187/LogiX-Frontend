@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { Plus, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -12,6 +12,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import { isApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import type { Paginated, RecordStatus } from "../../schemas/common.schema";
 import type { MasterDataQueryParams } from "../../types/master-data.types";
@@ -69,12 +70,14 @@ export function ResourcePage<T extends { id: string; status: RecordStatus }>({
     rows: T[];
     total: number;
     error: string | null;
+    forbidden: boolean;
   } | null>(null);
 
   const isLoading = result?.key !== requestKey;
   const rows = result?.key === requestKey ? result.rows : [];
   const total = result?.key === requestKey ? result.total : 0;
   const error = result?.key === requestKey ? result.error : null;
+  const forbidden = result?.key === requestKey ? result.forbidden : false;
 
   const reload = useCallback(() => setReloadToken((n) => n + 1), []);
 
@@ -89,22 +92,25 @@ export function ResourcePage<T extends { id: string; status: RecordStatus }>({
           rows: page_.items,
           total: page_.total,
           error: null,
+          forbidden: false,
         });
       })
       .catch((cause) => {
         if (cancelled) return;
+        const is403 = isApiError(cause) && cause.status === 403;
         setResult({
           key: requestKey,
           rows: [],
           total: 0,
-          error: resolveError(cause),
+          error: is403 ? t("admin.errors.forbidden") : resolveError(cause),
+          forbidden: is403,
         });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [fetchPage, q, status, page, pageSize, requestKey, resolveError]);
+  }, [fetchPage, q, status, page, pageSize, requestKey, resolveError, t]);
 
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
 
@@ -132,18 +138,21 @@ export function ResourcePage<T extends { id: string; status: RecordStatus }>({
       />
 
       {error ? (
-        <Alert variant="destructive">
+        <Alert variant={forbidden ? "default" : "destructive"}>
+          {forbidden ? <ShieldAlert aria-hidden="true" className="size-4" /> : null}
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
-      <ResourceTable
-        rows={rows}
-        columns={columns}
-        actions={buildActions(reload)}
-        isLoading={isLoading}
-        emptyMessage={emptyMessage}
-      />
+      {!forbidden ? (
+        <ResourceTable
+          rows={rows}
+          columns={columns}
+          actions={buildActions(reload)}
+          isLoading={isLoading}
+          emptyMessage={emptyMessage}
+        />
+      ) : null}
 
       {total > pageSize ? (
         <div className="flex items-center justify-between">

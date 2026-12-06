@@ -1,6 +1,9 @@
 "use client";
 
-import { formatIdentityError } from "../../utils/error-formatter";
+import {
+  formatIdentityError,
+  getIdentityErrorKey,
+} from "../../utils/error-formatter";
 
 import React, { useState, useEffect, useEffectEvent } from "react";
 import {
@@ -22,6 +25,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { getRolesApi } from "../../api/roles.api";
 import { createInvitationApi } from "../../api/invitations.api";
+import { IAM_PERMISSIONS } from "../../schemas/auth.schema";
 import type { RoleItem } from "../../schemas/role.schema";
 import { formatDateTime } from "@/lib/format";
 
@@ -39,13 +43,16 @@ export function InviteMemberDialog({
   onSuccess,
 }: InviteMemberDialogProps) {
   const { t, locale } = useTranslation();
-  const { activeTenant, isSuperAdmin, isOwner } = useAuth();
+  const { activeTenant, isSuperAdmin, isOwner, hasPermission } = useAuth();
+  const canReadRoles =
+    isSuperAdmin || isOwner || hasPermission(IAM_PERMISSIONS.ROLE_READ);
 
   const [email, setEmail] = useState("");
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [isLoadingRoles, setIsLoadingRoles] = useState(false);
   const [rolesLoaded, setRolesLoaded] = useState(false);
+  const [rolesErrorKey, setRolesErrorKey] = useState<string>("phase5.loadFailed");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [inviteResult, setInviteResult] = useState<{
     inviteLink: string;
@@ -73,12 +80,13 @@ export function InviteMemberDialog({
 
   // Tải danh sách vai trò khả dụng khi mở dialog
   useEffect(() => {
-    if (!open) return;
+    if (!open || !canReadRoles) return;
 
     let isMounted = true;
     (async () => {
       setIsLoadingRoles(true);
       setRolesLoaded(false);
+      setRolesErrorKey("phase5.loadFailed");
       setSelectedRoleIds([]);
       setRoles([]);
       try {
@@ -96,7 +104,10 @@ export function InviteMemberDialog({
           }
         }
       } catch (err: unknown) {
-        if (isMounted) notifyLoadError(err);
+        if (isMounted) {
+          setRolesErrorKey(getIdentityErrorKey(err, "phase5.loadFailed"));
+          notifyLoadError(err);
+        }
       } finally {
         if (isMounted) {
           setIsLoadingRoles(false);
@@ -107,7 +118,7 @@ export function InviteMemberDialog({
     return () => {
       isMounted = false;
     };
-  }, [open, effectiveTenantId]);
+  }, [canReadRoles, open, effectiveTenantId]);
 
   const toggleRole = (roleId: string) => {
     setSelectedRoleIds((prev) =>
@@ -284,14 +295,14 @@ export function InviteMemberDialog({
                   </p>
                 </div>
 
-                {isLoadingRoles ? (
+                {canReadRoles && isLoadingRoles ? (
                   <div className="flex items-center justify-center py-6 text-xs text-muted-foreground gap-2">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
                     {t("phase5.loadingRoles")}
                   </div>
-                ) : !rolesLoaded ? (
+                ) : !canReadRoles || !rolesLoaded ? (
                   <p role="alert" className="text-xs text-destructive">
-                    {t("phase5.loadFailed")}
+                    {t(!canReadRoles ? "admin.errors.forbidden" : rolesErrorKey)}
                   </p>
                 ) : (
                   <div className="max-h-48 overflow-y-auto rounded-lg border border-border/70 p-2 space-y-1 divide-y divide-border/40">
