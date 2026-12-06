@@ -37,8 +37,10 @@ import {
 import type { InventoryBalance } from "../schemas/inventory.schema";
 import { formatQuantity } from "../utils/quantity";
 import {
+  PRODUCT_READ_ANY_PERMISSIONS,
   resolveWarehousesByIds,
   resolveProductsByIds,
+  WAREHOUSE_READ_ANY_PERMISSIONS,
 } from "@/features/master-data";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
@@ -50,6 +52,7 @@ export interface BalancesTableProps {
   page: number;
   pageSize: number;
   total: number;
+  canAdjust?: boolean;
   onPageChange: (newPage: number) => void;
   onSelectAdjust: (
     balance: InventoryBalance,
@@ -85,12 +88,15 @@ export function BalancesTable({
   page,
   pageSize,
   total,
+  canAdjust = false,
   onPageChange,
   onSelectAdjust,
   onSelectThreshold,
   onSelectMovements,
 }: BalancesTableProps) {
-  const { activeTenant, accessToken } = useAuth();
+  const { activeTenant, accessToken, hasAnyPermission } = useAuth();
+  const canReadWarehouses = hasAnyPermission([...WAREHOUSE_READ_ANY_PERMISSIONS]);
+  const canReadProducts = hasAnyPermission([...PRODUCT_READ_ANY_PERMISSIONS]);
   const tenantId = activeTenant?.id;
   const { t } = useTranslation();
   const [retry, setRetry] = React.useState(0);
@@ -124,8 +130,12 @@ export function BalancesTable({
     const productKeys: string[] = JSON.parse(productIds);
     const forceRefresh = retry > 0;
     Promise.all([
-      resolveWarehousesByIds(warehouseKeys, { forceRefresh, tenantId }),
-      resolveProductsByIds(productKeys, { forceRefresh, tenantId }),
+      canReadWarehouses
+        ? resolveWarehousesByIds(warehouseKeys, { forceRefresh, tenantId })
+        : Promise.resolve({ items: {}, failed: false, forbidden: true }),
+      canReadProducts
+        ? resolveProductsByIds(productKeys, { forceRefresh, tenantId })
+        : Promise.resolve({ items: {}, failed: false, forbidden: true }),
     ]).then(([warehouseResolved, productResolved]) => {
       if (!active) return;
       setMetadata({
@@ -138,7 +148,16 @@ export function BalancesTable({
     return () => {
       active = false;
     };
-  }, [metadataKey, warehouseIds, productIds, tenantId, accessToken, retry]);
+  }, [
+    metadataKey,
+    warehouseIds,
+    productIds,
+    tenantId,
+    accessToken,
+    retry,
+    canReadWarehouses,
+    canReadProducts,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -344,25 +363,29 @@ export function BalancesTable({
                             <History className="size-3.5 text-muted-foreground" />
                             <span>Lịch sử biến động</span>
                           </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              onSelectAdjust(b, warehouseLabel, productLabel)
-                            }
-                            className="cursor-pointer gap-2"
-                          >
-                            <SlidersHorizontal className="size-3.5 text-muted-foreground" />
-                            <span>Điều chỉnh tồn kho</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              onSelectThreshold(b, warehouseLabel, productLabel)
-                            }
-                            className="cursor-pointer gap-2"
-                          >
-                            <BellRing className="size-3.5 text-muted-foreground" />
-                            <span>Cài đặt cảnh báo</span>
-                          </DropdownMenuItem>
+                          {canAdjust ? (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onSelect={() =>
+                                  onSelectAdjust(b, warehouseLabel, productLabel)
+                                }
+                                className="cursor-pointer gap-2"
+                              >
+                                <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+                                <span>Điều chỉnh tồn kho</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={() =>
+                                  onSelectThreshold(b, warehouseLabel, productLabel)
+                                }
+                                className="cursor-pointer gap-2"
+                              >
+                                <BellRing className="size-3.5 text-muted-foreground" />
+                                <span>Cài đặt cảnh báo</span>
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

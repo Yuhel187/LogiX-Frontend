@@ -81,6 +81,18 @@
       "accessDeniedDesc": "You need organization AI conversation read permission (granted by Owner) or Owner / Super Admin access to view this page.",
       "deleteConfirmTitle": "Delete AI conversation",
       "deleteConfirmDesc": "Are you sure you want to delete \"{title}\"? This conversation will be removed from the list and cannot be resumed."
+    },
+    "errors": {
+      "modelUnavailable": "The AI model is currently unavailable or has exceeded its quota. Please try again later or check your AI configuration.",
+      "modelTimeout": "The AI model took too long to respond. Please try again.",
+      "modelConfigUnavailable": "The organization AI model configuration is missing or unavailable.",
+      "forbidden": "You do not have permission to perform this request with the AI Assistant.",
+      "unauthorized": "Your session has expired. Please sign in again to continue.",
+      "internal": "An error occurred while the AI Assistant processed your request. Please try again.",
+      "threadLocked": "The AI Assistant is still processing the previous request. Please wait and try again.",
+      "connectionFailed": "Unable to connect to the AI Assistant. Please check your connection and try again.",
+      "runFailed": "The AI Assistant could not complete the response. Please try again.",
+      "dismiss": "Dismiss error notice"
     }
   },
   "admin": {
@@ -269,14 +281,16 @@
       "placeholder": "Select a warehouse…",
       "search": "Search by warehouse code or name…",
       "empty": "No matching warehouses found.",
-      "loadError": "Unable to load warehouse information. Please retry."
+      "loadError": "Unable to load warehouse information. Please retry.",
+      "noPermission": "You do not have permission to view the warehouse list."
     },
     "product": {
       "placeholder": "Select a product…",
       "search": "Search by SKU or product name…",
       "empty": "No matching products found.",
       "loadError": "Unable to load product information. Please retry.",
-      "summary": "Unit: {unit} · Weight: {weight} kg · Volume: {volume} m³"
+      "summary": "Unit: {unit} · Weight: {weight} kg · Volume: {volume} m³",
+      "noPermission": "You do not have permission to view the product list."
     }
   },
   "routes": {
@@ -500,7 +514,8 @@
       "refreshPool": "Refresh list",
       "poolEmptyForWarehouse": "No eligible shipments available for warehouse {warehouse}.",
       "poolEligibilityHint": "Shipments appear here only when READY_TO_SHIP, belonging to this warehouse, and not assigned to another trip.",
-      "openShipmentsPage": "Open Shipments"
+      "openShipmentsPage": "Open Shipments",
+      "poolNoPermission": "You do not have permission to view or add shipments to this trip."
     },
     "cancel": {
       "title": "Cancel trip before dispatch",
@@ -622,7 +637,9 @@
       "driverBusyViolation": "This driver is currently assigned to active trip {tripNumber}. Choose an available driver or unassign them.",
       "viewBlockingTrip": "View active trip",
       "capacityViolation": "Selected vehicle does not have enough capacity for current manifest totals (required {requiredWeight} kg / {requiredVolume} m³, capacity {capacityWeight} kg / {capacityVolume} m³).",
-      "availabilityLoadError": "Could not verify vehicle and driver availability."
+      "availabilityLoadError": "Could not verify vehicle and driver availability.",
+      "vehicleNoPermission": "You do not have permission to view the vehicle list.",
+      "driverNoPermission": "You do not have permission to view the driver list."
     },
     "maps": {
       "navigateStop": "Navigate",
@@ -1726,6 +1743,9 @@
       "adjustIn": "Adjust (+)",
       "adjustOut": "Adjust (−)",
       "reversal": "Reversal"
+    },
+    "errors": {
+      "forbidden": "You do not have permission to view or modify this inventory data."
     }
   },
   "orders": {
@@ -1821,7 +1841,8 @@
       "forbiddenTitle": "Access denied",
       "forbiddenCreate": "You do not have permission to create orders.",
       "notEditableTitle": "Order cannot be edited",
-      "notEditable": "Order {orderNumber} is no longer a Draft or you do not have permission to edit it."
+      "notEditable": "Order {orderNumber} is no longer a Draft or you do not have permission to edit it.",
+      "customerNoPermission": "You do not have permission to view the customer list."
     },
     "validation": {
       "customerRequired": "Please select a customer",
@@ -1855,7 +1876,8 @@
       "totalWeight": "Total weight (kg)",
       "totalVolume": "Total volume (m?)",
       "notFoundTitle": "Order not found",
-      "loadFailedTitle": "Could not load the order"
+      "loadFailedTitle": "Could not load the order",
+      "forbiddenTitle": "Access denied"
     },
     "timeline": {
       "title": "Status history",
@@ -2024,7 +2046,11 @@
     "failedConnect": "Unable to connect to forecast-service.",
     "chartForecast": "Forecast",
     "chartP80": "P80 Interval",
-    "chartTrend": "Trend"
+    "chartTrend": "Trend",
+    "errors": {
+      "forbidden": "You do not have permission to view or run demand forecasts.",
+      "catalogNoPermission": "You do not have permission to view warehouses and products for forecasting."
+    }
   },
   "dashboard": {
     "title": "Operations Monitoring Console",

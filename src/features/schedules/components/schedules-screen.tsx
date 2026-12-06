@@ -47,6 +47,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { isApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { stripMarkdown } from "@/lib/markdown";
@@ -124,12 +125,14 @@ export function SchedulesScreen() {
         setError(null);
         setLoadedScopeKey(scopeKey);
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setError(
-          err instanceof Error && err.message
-            ? err.message
-            : t("schedules.errors.loadFailed"),
+          isApiError(err) && err.status === 403
+            ? t("admin.errors.forbidden")
+            : err instanceof Error && err.message
+              ? err.message
+              : t("schedules.errors.loadFailed"),
         );
         setLoadedScopeKey(scopeKey);
       });
@@ -591,6 +594,7 @@ export function SchedulesScreen() {
         schedule={selectedSchedule}
         open={runsOpen}
         onOpenChange={setRunsOpen}
+        canManage={canManage}
         onPause={handlePause}
         onResume={handleResume}
         onRequestCancel={(sched) => setCancelTarget(sched)}

@@ -2,13 +2,17 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { History, Maximize2, Minimize2, Plus } from "lucide-react";
+import { AlertTriangle, History, Maximize2, Minimize2, Plus, X } from "lucide-react";
 import {
   CopilotSidebar,
+  useAgent,
+  useCopilotKit,
   useDefaultRenderTool,
   useInterrupt,
 } from "@copilotkit/react-core/v2";
+import { CHAT_CORE_ERROR_CODES } from "@/features/chat/lib/chat-errors";
 import { ChatHistoryDrawer } from "./chat-history-drawer";
+import { useChatRuntimeError } from "./copilot-chat-provider";
 import { UniversalApprovalCard } from "./universal-approval-card";
 import { useChatThreads } from "@/features/chat/hooks/use-chat-threads";
 import { normalizeApprovalData } from "@/features/chat/lib/parse-approval-data";
@@ -54,9 +58,50 @@ function LogixCopilotSidebarContent({
   setIsExpanded,
 }: LogixCopilotSidebarContentProps) {
   const { t } = useTranslation();
+  const { latestError, reportError, clearError } = useChatRuntimeError();
+  const { copilotkit } = useCopilotKit();
+  const { agent } = useAgent({ agentId });
   const [isHistoryOpen, setIsHistoryOpen] = React.useState(false);
   const { threads, isLoading: isLoadingThreads, fetchThreads, deleteThread } =
     useChatThreads();
+
+  // Clear previous error banner whenever a new run starts or the user switches threads.
+  React.useEffect(() => {
+    clearError();
+  }, [threadId, chatResetVersion, clearError]);
+
+  React.useEffect(() => {
+    const coreSubscription = copilotkit.subscribe({
+      onError: ({ error, code, context }) => {
+        reportError({ error, code, context });
+      },
+    });
+    const agentSubscription = agent.subscribe({
+      onRunStartedEvent: () => {
+        clearError();
+      },
+      onRunErrorEvent: ({ event }) => {
+        reportError({
+          error: new Error(event.message || "Agent run error"),
+          code: CHAT_CORE_ERROR_CODES.AGENT_RUN_ERROR_EVENT,
+          context: {
+            runtimeErrorCode: event.code,
+            event: event as unknown as Record<string, unknown>,
+          },
+        });
+      },
+      onRunFailed: ({ error }) => {
+        reportError({
+          error,
+          code: CHAT_CORE_ERROR_CODES.AGENT_RUN_FAILED_EVENT,
+        });
+      },
+    });
+    return () => {
+      coreSubscription.unsubscribe();
+      agentSubscription.unsubscribe();
+    };
+  }, [agent, clearError, copilotkit, reportError]);
 
   const isProduction = process.env.NODE_ENV === "production";
   const showToolResults =
@@ -105,92 +150,127 @@ function LogixCopilotSidebarContent({
         closeButton?: React.ReactNode;
         title?: React.ReactNode;
       }) => (
-        <div
-          className={`flex w-full items-center justify-between border-b border-border/80 ${isExpanded ? "px-6 sm:px-10 py-4" : "px-4 sm:px-5 py-3.5"
-            } bg-background/95 backdrop-blur-md shrink-0 transition-colors`}
-        >
-          {/* Brand & AI Status */}
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex w-full flex-col shrink-0">
+          <div
+            className={`flex w-full items-center justify-between border-b border-border/80 ${isExpanded ? "px-6 sm:px-10 py-4" : "px-4 sm:px-5 py-3.5"
+              } bg-background/95 backdrop-blur-md shrink-0 transition-colors`}
+          >
+            {/* Brand & AI Status */}
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-1.5">
+                {/* Expand / Collapse Full Page Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsExpanded((prev) => !prev)}
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+                  title={
+                    isExpanded
+                      ? t("chat.collapse") || "Thu nhỏ"
+                      : t("chat.expand") || "Mở rộng toàn màn hình"
+                  }
+                  aria-label={
+                    isExpanded ? "Collapse sidebar" : "Expand to full page"
+                  }
+                >
+                  {isExpanded ? (
+                    <Minimize2 className="h-[18px] w-[18px] stroke-[2] text-primary" />
+                  ) : (
+                    <Maximize2 className="h-[18px] w-[18px] stroke-[2]" />
+                  )}
+                </button>
+              </div>
+
+              <div className="flex size-7 items-center justify-center rounded-lg overflow-hidden shadow-xs border border-border/50 bg-background shrink-0">
+                <Image
+                  src="/fav_logo_logix.png"
+                  alt="LogiX Logo"
+                  width={28}
+                  height={28}
+                  className="size-full object-contain p-0.5"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`font-bold ${isExpanded ? "text-lg sm:text-xl" : "text-base sm:text-lg"
+                    } text-foreground tracking-tight truncate`}
+                >
+                  {title || t("chat.appTitle") || "LogiX Copilot"}
+                </span>
+              </div>
+            </div>
+
+            {/* Header Actions */}
             <div className="flex items-center gap-1.5">
-              {/* Expand / Collapse Full Page Button */}
               <button
                 type="button"
-                onClick={() => setIsExpanded((prev) => !prev)}
+                onClick={handleOpenHistory}
                 className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
-                title={
-                  isExpanded
-                    ? t("chat.collapse") || "Thu nhỏ"
-                    : t("chat.expand") || "Mở rộng toàn màn hình"
-                }
-                aria-label={
-                  isExpanded ? "Collapse sidebar" : "Expand to full page"
-                }
+                title={t("chat.history") || "Lịch sử hội thoại"}
+                aria-label="Chat history"
               >
-                {isExpanded ? (
-                  <Minimize2 className="h-[18px] w-[18px] stroke-[2] text-primary" />
-                ) : (
-                  <Maximize2 className="h-[18px] w-[18px] stroke-[2]" />
-                )}
+                <History className="h-[19px] w-[19px] stroke-[2]" />
+              </button>
+
+              {/* New Thread Button */}
+              <button
+                type="button"
+                onClick={handleHeaderNewChat}
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+                title={t("chat.newChat") || "Cuộc trò chuyện mới"}
+                aria-label="New chat thread"
+              >
+                <Plus className="h-[21px] w-[21px] stroke-[2.25]" />
+              </button>
+
+              {/* Close Button with expand reset */}
+              <div
+                onClick={() => {
+                  if (isExpanded) setIsExpanded(false);
+                }}
+                className="inline-flex items-center justify-center shrink-0 [&_button]:!h-9 [&_button]:!w-9 [&_button]:!inline-flex [&_button]:!items-center [&_button]:!justify-center [&_button]:!p-0 [&_button]:!m-0 [&_button]:!rounded-lg [&_button]:!text-muted-foreground [&_button]:hover:!text-foreground [&_button]:hover:!bg-muted [&_button]:!transition-colors [&_button]:!cursor-pointer [&_button]:!shrink-0 [&_button]:!border-0 [&_button]:!bg-transparent [&_button]:!static [&_button]:!transform-none [&_svg]:!h-[18px] [&_svg]:!w-[18px] [&_svg]:!stroke-[2.25]"
+              >
+                {closeButton}
+              </div>
+            </div>
+          </div>
+
+          {latestError ? (
+            <div
+              role="alert"
+              className={`flex items-start gap-2.5 border-b border-destructive/30 bg-destructive/10 text-destructive ${
+                isExpanded ? "px-6 sm:px-10 py-3" : "px-4 py-2.5"
+              }`}
+            >
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0"
+              />
+              <p className="flex-1 text-xs leading-relaxed font-medium">
+                {latestError.message}
+              </p>
+              <button
+                type="button"
+                onClick={clearError}
+                aria-label={t("chat.errors.dismiss")}
+                className="rounded p-0.5 text-destructive/80 hover:bg-destructive/15 hover:text-destructive transition-colors cursor-pointer shrink-0"
+              >
+                <X aria-hidden="true" className="size-3.5" />
               </button>
             </div>
-
-            <div className="flex size-7 items-center justify-center rounded-lg overflow-hidden shadow-xs border border-border/50 bg-background shrink-0">
-              <Image
-                src="/fav_logo_logix.png"
-                alt="LogiX Logo"
-                width={28}
-                height={28}
-                className="size-full object-contain p-0.5"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                className={`font-bold ${isExpanded ? "text-lg sm:text-xl" : "text-base sm:text-lg"
-                  } text-foreground tracking-tight truncate`}
-              >
-                {title || t("chat.appTitle") || "LogiX Copilot"}
-              </span>
-            </div>
-          </div>
-
-          {/* Header Actions */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleOpenHistory}
-              className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
-              title={t("chat.history") || "Lịch sử hội thoại"}
-              aria-label="Chat history"
-            >
-              <History className="h-[19px] w-[19px] stroke-[2]" />
-            </button>
-
-            {/* New Thread Button */}
-            <button
-              type="button"
-              onClick={handleHeaderNewChat}
-              className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
-              title={t("chat.newChat") || "Cuộc trò chuyện mới"}
-              aria-label="New chat thread"
-            >
-              <Plus className="h-[21px] w-[21px] stroke-[2.25]" />
-            </button>
-
-            {/* Close Button with expand reset */}
-            <div
-              onClick={() => {
-                if (isExpanded) setIsExpanded(false);
-              }}
-              className="inline-flex items-center justify-center shrink-0 [&_button]:!h-9 [&_button]:!w-9 [&_button]:!inline-flex [&_button]:!items-center [&_button]:!justify-center [&_button]:!p-0 [&_button]:!m-0 [&_button]:!rounded-lg [&_button]:!text-muted-foreground [&_button]:hover:!text-foreground [&_button]:hover:!bg-muted [&_button]:!transition-colors [&_button]:!cursor-pointer [&_button]:!shrink-0 [&_button]:!border-0 [&_button]:!bg-transparent [&_button]:!static [&_button]:!transform-none [&_svg]:!h-[18px] [&_svg]:!w-[18px] [&_svg]:!stroke-[2.25]"
-            >
-              {closeButton}
-            </div>
-          </div>
+          ) : null}
         </div>
       ),
     }),
-    [handleHeaderNewChat, handleOpenHistory, isExpanded, setIsExpanded, t]
+    [
+      clearError,
+      handleHeaderNewChat,
+      handleOpenHistory,
+      isExpanded,
+      latestError,
+      setIsExpanded,
+      t,
+    ]
   );
 
   const labelsSlot = React.useMemo(

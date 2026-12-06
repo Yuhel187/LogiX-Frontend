@@ -2,9 +2,12 @@
 
 import * as React from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Plus, History, RefreshCw } from "lucide-react";
+import { Plus, History, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { isApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { useTranslation } from "@/lib/i18n";
 import { listBalancesApi } from "../api/inventory.api";
 import type { InventoryBalance } from "../schemas/inventory.schema";
 import { BalanceFilters } from "./balance-filters";
@@ -19,6 +22,10 @@ export function InventoryBalancesView() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { t } = useTranslation();
+  const { hasPermission } = useAuth();
+  const canReadStock = hasPermission("inventory:stock:read");
+  const canAdjustStock = hasPermission("inventory:stock:adjust");
 
   // Read URL params
   const warehouseId = searchParams.get("warehouseId") || undefined;
@@ -38,9 +45,11 @@ export function InventoryBalancesView() {
     items: InventoryBalance[];
     total: number;
     error: string | null;
+    forbidden: boolean;
   } | null>(null);
 
-  const loading = result?.key !== requestKey;
+  const isForbidden = !canReadStock || (result?.key === requestKey && result.forbidden);
+  const loading = !isForbidden && result?.key !== requestKey;
   const balances = result?.key === requestKey ? result.items : [];
   const total = result?.key === requestKey ? result.total : 0;
   const error = result?.key === requestKey ? result.error : null;
@@ -51,6 +60,7 @@ export function InventoryBalancesView() {
 
   // Fetch balances asynchronously
   React.useEffect(() => {
+    if (!canReadStock) return;
     let cancelled = false;
 
     listBalancesApi({
@@ -67,16 +77,21 @@ export function InventoryBalancesView() {
             items: res.items,
             total: res.total,
             error: null,
+            forbidden: false,
           });
         }
       })
       .catch((err) => {
         if (!cancelled) {
+          const forbidden = isApiError(err) && err.status === 403;
           setResult({
             key: requestKey,
             items: [],
             total: 0,
-            error: resolveErrorMessage(err),
+            error: forbidden
+              ? null
+              : resolveErrorMessage(err, t("inventory.errors.forbidden")),
+            forbidden,
           });
         }
       });
@@ -84,7 +99,7 @@ export function InventoryBalancesView() {
     return () => {
       cancelled = true;
     };
-  }, [requestKey, warehouseId, productId, lowStockOnly, page, pageSize]);
+  }, [canReadStock, requestKey, warehouseId, productId, lowStockOnly, page, pageSize, t]);
 
   // Dialogs state
   const [receiptOpen, setReceiptOpen] = React.useState(false);
@@ -156,55 +171,69 @@ export function InventoryBalancesView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={reload}
-            disabled={loading}
-            title="Tải lại danh sách"
-          >
-            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Làm mới</span>
-          </Button>
+          {!isForbidden ? (
+            <Button
+              variant="outline"
+              onClick={reload}
+              disabled={loading}
+              title="Tải lại danh sách"
+            >
+              <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">Làm mới</span>
+            </Button>
+          ) : null}
 
-          <Button
-            variant="outline"
-            onClick={() => setGlobalMovementOpen(true)}
-          >
-            <History className="size-4" />
-            <span>Lịch sử biến động</span>
-          </Button>
+          {canReadStock ? (
+            <Button
+              variant="outline"
+              onClick={() => setGlobalMovementOpen(true)}
+            >
+              <History className="size-4" />
+              <span>Lịch sử biến động</span>
+            </Button>
+          ) : null}
 
-          <Button onClick={() => setReceiptOpen(true)}>
-            <Plus className="size-4" />
-            <span>Nhập kho</span>
-          </Button>
+          {canAdjustStock ? (
+            <Button onClick={() => setReceiptOpen(true)}>
+              <Plus className="size-4" />
+              <span>Nhập kho</span>
+            </Button>
+          ) : null}
         </div>
       </div>
 
-      {/* Error alert if any */}
-      {error ? (
+      {/* Permission / Error alert if any */}
+      {isForbidden ? (
+        <Alert>
+          <ShieldAlert aria-hidden="true" className="size-4" />
+          <AlertDescription>{t("inventory.errors.forbidden")}</AlertDescription>
+        </Alert>
+      ) : error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
-      {/* Filter Toolbar */}
-      <BalanceFilters
-        warehouseId={warehouseId}
-        productId={productId}
-        lowStockOnly={lowStockOnly}
-        onFilterChange={handleFilterChange}
-        onReset={handleResetFilters}
-      />
+      {!isForbidden ? (
+        <>
+          {/* Filter Toolbar */}
+          <BalanceFilters
+            warehouseId={warehouseId}
+            productId={productId}
+            lowStockOnly={lowStockOnly}
+            onFilterChange={handleFilterChange}
+            onReset={handleResetFilters}
+          />
 
-      {/* Balances Data Table */}
-      <BalancesTable
-        balances={balances}
-        loading={loading}
-        page={page}
-        pageSize={pageSize}
-        total={total}
-        onPageChange={handlePageChange}
+          {/* Balances Data Table */}
+          <BalancesTable
+            balances={balances}
+            loading={loading}
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            canAdjust={canAdjustStock}
+            onPageChange={handlePageChange}
         onSelectMovements={(balance, whLabel, prodLabel) => {
           setMovementTarget({
             warehouseId: balance.warehouseId,
@@ -220,14 +249,16 @@ export function InventoryBalancesView() {
             productLabel: prodLabel,
           });
         }}
-        onSelectThreshold={(balance, whLabel, prodLabel) => {
-          setThresholdTarget({
-            balance,
-            warehouseLabel: whLabel,
-            productLabel: prodLabel,
-          });
-        }}
-      />
+            onSelectThreshold={(balance, whLabel, prodLabel) => {
+              setThresholdTarget({
+                balance,
+                warehouseLabel: whLabel,
+                productLabel: prodLabel,
+              });
+            }}
+          />
+        </>
+      ) : null}
 
       {/* Dialog: Stock Receipt */}
       <StockReceiptDialog

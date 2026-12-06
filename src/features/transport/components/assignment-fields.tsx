@@ -2,14 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertCircle, AlertTriangle, RefreshCw, ShieldAlert } from "lucide-react";
 import {
+  DRIVER_PERMISSIONS,
   getCachedDriverById,
   getCachedDrivers,
   getCachedVehicleById,
   getCachedVehicles,
   listDriversApi,
   listVehiclesApi,
+  VEHICLE_READ_ANY_PERMISSIONS,
 } from "@/features/master-data";
 import type { Driver, Vehicle } from "@/features/master-data";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -23,9 +25,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { formatDecimal } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
 import { getTripResourceAvailabilityApi } from "../api/trips.api";
+import { TRANSPORT_PERMISSIONS } from "../constants/transport-permissions";
 import type {
   BusyDriver,
   BusyVehicle,
@@ -69,6 +74,10 @@ export function AssignmentFields({
   onValidationChange,
 }: AssignmentFieldsProps) {
   const { t, locale } = useTranslation();
+  const { hasPermission, hasAnyPermission } = useAuth();
+  const canReadVehicles = hasAnyPermission([...VEHICLE_READ_ANY_PERMISSIONS]);
+  const canReadDrivers = hasPermission(DRIVER_PERMISSIONS.read);
+  const canReadAvailability = hasPermission(TRANSPORT_PERMISSIONS.tripRead);
   const [vehicleQuery, setVehicleQuery] = useState("");
   const [driverQuery, setDriverQuery] = useState("");
   const [debouncedVehicleQuery, setDebouncedVehicleQuery] = useState("");
@@ -77,24 +86,29 @@ export function AssignmentFields({
     key: string;
     vehicles: Vehicle[];
     failed: boolean;
+    forbidden: boolean;
   } | null>(null);
   const [driverListResult, setDriverListResult] = useState<{
     key: string;
     drivers: Driver[];
     failed: boolean;
+    forbidden: boolean;
   } | null>(null);
   const [currentVehicleResult, setCurrentVehicleResult] = useState<{
     id: string;
     value: Vehicle | null;
+    forbidden: boolean;
   } | null>(null);
   const [currentDriverResult, setCurrentDriverResult] = useState<{
     id: string;
     value: Driver | null;
+    forbidden: boolean;
   } | null>(null);
   const [availabilityResult, setAvailabilityResult] = useState<{
     key: string;
     data: TripResourceAvailability | null;
     failed: boolean;
+    forbidden: boolean;
   } | null>(null);
   const [retry, setRetry] = useState(0);
 
@@ -127,7 +141,6 @@ export function AssignmentFields({
     availabilityResult?.key === availabilityKey ? availabilityResult : null;
   const vehicles = useMemo(() => vehicleData?.vehicles ?? [], [vehicleData]);
   const drivers = useMemo(() => driverData?.drivers ?? [], [driverData]);
-  const loading = vehicleData === null || driverData === null;
   const vehicleInList = Boolean(
     vehicleId && vehicles.some((item) => item.id === vehicleId)
   );
@@ -138,19 +151,41 @@ export function AssignmentFields({
     currentVehicleResult?.id === vehicleId ? currentVehicleResult.value : null;
   const currentDriver =
     currentDriverResult?.id === driverId ? currentDriverResult.value : null;
-  const failed =
-    Boolean(vehicleData?.failed) ||
-    Boolean(driverData?.failed) ||
+  const vehicleForbidden =
+    !canReadVehicles ||
+    Boolean(vehicleData?.forbidden) ||
     (Boolean(vehicleId) &&
       !vehicleInList &&
       currentVehicleResult?.id === vehicleId &&
-      currentVehicleResult.value === null) ||
+      currentVehicleResult.forbidden);
+  const driverForbidden =
+    !canReadDrivers ||
+    Boolean(driverData?.forbidden) ||
     (Boolean(driverId) &&
       !driverInList &&
       currentDriverResult?.id === driverId &&
-      currentDriverResult.value === null);
+      currentDriverResult.forbidden);
+  const vehicleLoading = !vehicleForbidden && vehicleData === null;
+  const driverLoading = !driverForbidden && driverData === null;
+  const loading = vehicleLoading || driverLoading;
+  const vehicleFailed =
+    !vehicleForbidden &&
+    (Boolean(vehicleData?.failed) ||
+      (Boolean(vehicleId) &&
+        !vehicleInList &&
+        currentVehicleResult?.id === vehicleId &&
+        currentVehicleResult.value === null));
+  const driverFailed =
+    !driverForbidden &&
+    (Boolean(driverData?.failed) ||
+      (Boolean(driverId) &&
+        !driverInList &&
+        currentDriverResult?.id === driverId &&
+        currentDriverResult.value === null));
+  const failed = vehicleFailed || driverFailed;
 
   useEffect(() => {
+    if (!canReadAvailability) return;
     const controller = new AbortController();
     getTripResourceAvailabilityApi(
       currentTripId ? { excludeTripId: currentTripId } : undefined,
@@ -158,18 +193,30 @@ export function AssignmentFields({
     )
       .then((data) => {
         if (!controller.signal.aborted) {
-          setAvailabilityResult({ key: availabilityKey, data, failed: false });
+          setAvailabilityResult({
+            key: availabilityKey,
+            data,
+            failed: false,
+            forbidden: false,
+          });
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setAvailabilityResult({ key: availabilityKey, data: null, failed: true });
+          const forbidden = isApiError(error) && error.status === 403;
+          setAvailabilityResult({
+            key: availabilityKey,
+            data: null,
+            failed: !forbidden,
+            forbidden,
+          });
         }
       });
     return () => controller.abort();
-  }, [availabilityKey, currentTripId]);
+  }, [availabilityKey, canReadAvailability, currentTripId]);
 
   useEffect(() => {
+    if (!canReadVehicles) return;
     let current = true;
     const params = {
       q: debouncedVehicleQuery || undefined,
@@ -189,24 +236,28 @@ export function AssignmentFields({
             key: vehicleKey,
             vehicles: vehiclePage.items,
             failed: false,
+            forbidden: false,
           });
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (current) {
+          const forbidden = isApiError(error) && error.status === 403;
           setVehicleListResult({
             key: vehicleKey,
             vehicles: [],
-            failed: true,
+            failed: !forbidden,
+            forbidden,
           });
         }
       });
     return () => {
       current = false;
     };
-  }, [debouncedVehicleQuery, retry, vehicleKey]);
+  }, [canReadVehicles, debouncedVehicleQuery, retry, vehicleKey]);
 
   useEffect(() => {
+    if (!canReadDrivers) return;
     let current = true;
     const params = {
       q: debouncedDriverQuery || undefined,
@@ -226,52 +277,71 @@ export function AssignmentFields({
             key: driverKey,
             drivers: driverPage.items,
             failed: false,
+            forbidden: false,
           });
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (current) {
+          const forbidden = isApiError(error) && error.status === 403;
           setDriverListResult({
             key: driverKey,
             drivers: [],
-            failed: true,
+            failed: !forbidden,
+            forbidden,
           });
         }
       });
     return () => {
       current = false;
     };
-  }, [debouncedDriverQuery, driverKey, retry]);
+  }, [canReadDrivers, debouncedDriverQuery, driverKey, retry]);
 
   useEffect(() => {
     let current = true;
-    if (!vehicleId || vehicleInList) return;
+    if (!canReadVehicles || !vehicleId || vehicleInList) return;
     getCachedVehicleById(vehicleId, { forceRefresh: retry > 0 })
       .then((value) => {
-        if (current) setCurrentVehicleResult({ id: vehicleId, value });
+        if (current) {
+          setCurrentVehicleResult({ id: vehicleId, value, forbidden: false });
+        }
       })
-      .catch(() => {
-        if (current) setCurrentVehicleResult({ id: vehicleId, value: null });
+      .catch((error: unknown) => {
+        if (current) {
+          setCurrentVehicleResult({
+            id: vehicleId,
+            value: null,
+            forbidden: isApiError(error) && error.status === 403,
+          });
+        }
       });
     return () => {
       current = false;
     };
-  }, [vehicleId, vehicleInList, retry]);
+  }, [canReadVehicles, vehicleId, vehicleInList, retry]);
 
   useEffect(() => {
     let current = true;
-    if (!driverId || driverInList) return;
+    if (!canReadDrivers || !driverId || driverInList) return;
     getCachedDriverById(driverId, { forceRefresh: retry > 0 })
       .then((value) => {
-        if (current) setCurrentDriverResult({ id: driverId, value });
+        if (current) {
+          setCurrentDriverResult({ id: driverId, value, forbidden: false });
+        }
       })
-      .catch(() => {
-        if (current) setCurrentDriverResult({ id: driverId, value: null });
+      .catch((error: unknown) => {
+        if (current) {
+          setCurrentDriverResult({
+            id: driverId,
+            value: null,
+            forbidden: isApiError(error) && error.status === 403,
+          });
+        }
       });
     return () => {
       current = false;
     };
-  }, [driverId, driverInList, retry]);
+  }, [canReadDrivers, driverId, driverInList, retry]);
 
   const vehicleOptions = useMemo(
     () =>
@@ -348,14 +418,14 @@ export function AssignmentFields({
           value={vehicleQuery}
           onChange={(event) => setVehicleQuery(event.target.value)}
           placeholder={t("transport.fields.vehicleSearch")}
-          disabled={disabled}
+          disabled={disabled || vehicleForbidden}
         />
         <Select
           value={vehicleId ?? "none"}
           onValueChange={(value) =>
             onVehicleChange(value === "none" ? null : value)
           }
-          disabled={disabled || loading || failed}
+          disabled={disabled || vehicleLoading || vehicleFailed || vehicleForbidden}
         >
           <SelectTrigger
             id={`${idPrefix}-vehicle`}
@@ -395,6 +465,15 @@ export function AssignmentFields({
             })}
           </SelectContent>
         </Select>
+        {vehicleForbidden ? (
+          <p
+            className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400"
+            role="status"
+          >
+            <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>{t("transport.assignment.vehicleNoPermission")}</span>
+          </p>
+        ) : null}
       </div>
       <div className="min-w-0 space-y-2">
         <Label htmlFor={`${idPrefix}-driver-search`}>
@@ -405,14 +484,14 @@ export function AssignmentFields({
           value={driverQuery}
           onChange={(event) => setDriverQuery(event.target.value)}
           placeholder={t("transport.fields.driverSearch")}
-          disabled={disabled}
+          disabled={disabled || driverForbidden}
         />
         <Select
           value={driverId ?? "none"}
           onValueChange={(value) =>
             onDriverChange(value === "none" ? null : value)
           }
-          disabled={disabled || loading || failed}
+          disabled={disabled || driverLoading || driverFailed || driverForbidden}
         >
           <SelectTrigger
             id={`${idPrefix}-driver`}
@@ -437,6 +516,15 @@ export function AssignmentFields({
             })}
           </SelectContent>
         </Select>
+        {driverForbidden ? (
+          <p
+            className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400"
+            role="status"
+          >
+            <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>{t("transport.assignment.driverNoPermission")}</span>
+          </p>
+        ) : null}
       </div>
 
       {selectedVehicleBusy ? (
@@ -491,7 +579,7 @@ export function AssignmentFields({
         </Alert>
       ) : null}
 
-      {availabilityData?.failed ? (
+      {availabilityData?.failed && !availabilityData?.forbidden ? (
         <Alert variant="destructive" className="col-span-full">
           <AlertCircle aria-hidden="true" />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">

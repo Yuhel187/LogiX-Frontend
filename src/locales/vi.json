@@ -81,6 +81,18 @@
       "accessDeniedDesc": "Bạn cần quyền Xem hội thoại AI của tổ chức (do Chủ sở hữu cấp) hoặc là Chủ sở hữu / Quản trị viên nền tảng để truy cập trang này.",
       "deleteConfirmTitle": "Xác nhận xóa hội thoại AI",
       "deleteConfirmDesc": "Bạn có chắc chắn muốn xóa hội thoại \"{title}\" không? Hội thoại sẽ bị ẩn khỏi danh sách và không thể tiếp tục trò chuyện."
+    },
+    "errors": {
+      "modelUnavailable": "Mô hình AI hiện không khả dụng hoặc đã vượt hạn mức sử dụng. Vui lòng thử lại sau hoặc kiểm tra cấu hình AI.",
+      "modelTimeout": "Mô hình AI phản hồi quá lâu. Vui lòng thử lại.",
+      "modelConfigUnavailable": "Chưa cấu hình hoặc không tải được cấu hình mô hình AI của tổ chức.",
+      "forbidden": "Bạn không có quyền thực hiện yêu cầu này với Trợ lý AI.",
+      "unauthorized": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.",
+      "internal": "Đã xảy ra lỗi khi Trợ lý AI xử lý yêu cầu. Vui lòng thử lại.",
+      "threadLocked": "Trợ lý AI đang xử lý yêu cầu trước đó. Vui lòng đợi hoàn tất rồi thử lại.",
+      "connectionFailed": "Không thể kết nối tới Trợ lý AI. Vui lòng kiểm tra kết nối và thử lại.",
+      "runFailed": "Trợ lý AI không thể hoàn tất phản hồi. Vui lòng thử lại.",
+      "dismiss": "Đóng thông báo lỗi"
     }
   },
   "admin": {
@@ -269,14 +281,16 @@
       "placeholder": "Chọn kho hàng…",
       "search": "Tìm theo mã hoặc tên kho…",
       "empty": "Không tìm thấy kho phù hợp.",
-      "loadError": "Không tải được thông tin kho. Vui lòng thử lại."
+      "loadError": "Không tải được thông tin kho. Vui lòng thử lại.",
+      "noPermission": "Bạn không có quyền xem danh sách kho hàng."
     },
     "product": {
       "placeholder": "Chọn sản phẩm…",
       "search": "Tìm theo SKU hoặc tên sản phẩm…",
       "empty": "Không tìm thấy sản phẩm phù hợp.",
       "loadError": "Không tải được thông tin sản phẩm. Vui lòng thử lại.",
-      "summary": "ĐVT: {unit} · Khối lượng: {weight} kg · Thể tích: {volume} m³"
+      "summary": "ĐVT: {unit} · Khối lượng: {weight} kg · Thể tích: {volume} m³",
+      "noPermission": "Bạn không có quyền xem danh sách sản phẩm."
     }
   },
   "routes": {
@@ -500,7 +514,8 @@
       "refreshPool": "Tải lại danh sách",
       "poolEmptyForWarehouse": "Không có lô giao đủ điều kiện tại kho {warehouse}.",
       "poolEligibilityHint": "Lô giao chỉ hiển thị khi ở trạng thái Sẵn sàng giao (READY_TO_SHIP), thuộc đúng kho này và chưa được gán vào chuyến khác.",
-      "openShipmentsPage": "Mở danh sách lô giao hàng"
+      "openShipmentsPage": "Mở danh sách lô giao hàng",
+      "poolNoPermission": "Bạn không có quyền xem hoặc thêm lô giao vào chuyến này."
     },
     "cancel": {
       "title": "Hủy chuyến trước xuất giao",
@@ -622,7 +637,9 @@
       "driverBusyViolation": "Tài xế đang phụ trách chuyến {tripNumber} (đã duyệt hoặc đang giao). Vui lòng chọn tài xế khác đang rảnh hoặc gỡ phân công.",
       "viewBlockingTrip": "Xem chuyến đang giữ",
       "capacityViolation": "Phương tiện không đủ sức chứa cho tổng danh sách lô giao hiện tại (cần {requiredWeight} kg / {requiredVolume} m³, sức chứa xe {capacityWeight} kg / {capacityVolume} m³).",
-      "availabilityLoadError": "Không kiểm tra được trạng thái sẵn sàng của xe và tài xế."
+      "availabilityLoadError": "Không kiểm tra được trạng thái sẵn sàng của xe và tài xế.",
+      "vehicleNoPermission": "Bạn không có quyền xem danh sách phương tiện.",
+      "driverNoPermission": "Bạn không có quyền xem danh sách tài xế."
     },
     "maps": {
       "navigateStop": "Chỉ đường",
@@ -1726,6 +1743,9 @@
       "adjustIn": "Điều chỉnh (+)",
       "adjustOut": "Điều chỉnh (−)",
       "reversal": "Hoàn tác"
+    },
+    "errors": {
+      "forbidden": "Bạn không có quyền xem hoặc thao tác dữ liệu tồn kho này."
     }
   },
   "orders": {
@@ -1821,7 +1841,8 @@
       "forbiddenTitle": "Không có quyền",
       "forbiddenCreate": "Bạn không có quyền tạo đơn hàng.",
       "notEditableTitle": "Không thể sửa đơn",
-      "notEditable": "Đơn {orderNumber} không còn ở trạng thái Nháp hoặc bạn không có quyền sửa."
+      "notEditable": "Đơn {orderNumber} không còn ở trạng thái Nháp hoặc bạn không có quyền sửa.",
+      "customerNoPermission": "Bạn không có quyền xem danh sách khách hàng."
     },
     "validation": {
       "customerRequired": "Vui lòng chọn khách hàng",
@@ -1855,7 +1876,8 @@
       "totalWeight": "Tổng khối lượng (kg)",
       "totalVolume": "Tổng thể tích (m³)",
       "notFoundTitle": "Không tìm thấy đơn hàng",
-      "loadFailedTitle": "Không tải được đơn hàng"
+      "loadFailedTitle": "Không tải được đơn hàng",
+      "forbiddenTitle": "Không có quyền truy cập"
     },
     "timeline": {
       "title": "Lịch sử trạng thái",
@@ -2024,7 +2046,11 @@
     "failedConnect": "Không thể kết nối đến forecast-service.",
     "chartForecast": "Dự báo",
     "chartP80": "Khoảng P80",
-    "chartTrend": "Xu hướng"
+    "chartTrend": "Xu hướng",
+    "errors": {
+      "forbidden": "Bạn không có quyền xem hoặc chạy dự báo nhu cầu.",
+      "catalogNoPermission": "Bạn không có quyền xem danh sách kho hàng và sản phẩm để chọn dự báo."
+    }
   },
   "dashboard": {
     "title": "Trung tâm Giám sát Vận hành",

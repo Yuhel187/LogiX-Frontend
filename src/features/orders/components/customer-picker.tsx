@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
-import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, ShieldAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -18,10 +18,13 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  CUSTOMER_READ_ANY_PERMISSIONS,
   getCustomerApi,
   listCustomersApi,
   type Customer,
 } from "@/features/master-data";
+import { isApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -51,42 +54,54 @@ export function CustomerPicker({
   className,
 }: CustomerPickerProps) {
   const { t } = useTranslation();
+  const { hasAnyPermission } = useAuth();
+  const canReadCustomers = hasAnyPermission([...CUSTOMER_READ_ANY_PERMISSIONS]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<{
     key: string;
     items: Customer[];
     failed: boolean;
+    forbidden: boolean;
   } | null>(null);
   const [selected, setSelected] = useState<Customer | null>(null);
   const [selectedFailure, setSelectedFailure] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
   const [retry, setRetry] = useState(0);
 
-  const searchKey = open ? JSON.stringify([query.trim(), retry]) : null;
+  const isForbidden = !canReadCustomers || forbidden || Boolean(search?.forbidden);
+  const searchKey = open && !isForbidden ? JSON.stringify([query.trim(), retry]) : null;
   const isSearching = searchKey !== null && search?.key !== searchKey;
   const customers = search?.key === searchKey ? search.items : [];
   const displayed = selected?.id === value ? selected : null;
 
   useEffect(() => {
-    if (!value || selected?.id === value) return;
+    if (!canReadCustomers || !value || selected?.id === value) return;
     let active = true;
     getCustomerApi(value)
       .then((customer) => {
         if (active) {
           setSelected(customer);
           setSelectedFailure(null);
+          setForbidden(false);
         }
       })
-      .catch(() => {
-        if (active) setSelectedFailure(value);
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (isApiError(error) && error.status === 403) {
+          setForbidden(true);
+          setSelectedFailure(null);
+        } else {
+          setSelectedFailure(value);
+        }
       });
     return () => {
       active = false;
     };
-  }, [value, selected?.id, retry]);
+  }, [canReadCustomers, value, selected?.id, retry]);
 
   useEffect(() => {
-    if (searchKey === null) return;
+    if (searchKey === null || !canReadCustomers) return;
     let active = true;
     const timer = setTimeout(() => {
       listCustomersApi({
@@ -95,18 +110,34 @@ export function CustomerPicker({
         pageSize: SEARCH_PAGE_SIZE,
       })
         .then((page) => {
-          if (active)
-            setSearch({ key: searchKey, items: page.items, failed: false });
+          if (active) {
+            setSearch({
+              key: searchKey,
+              items: page.items,
+              failed: false,
+              forbidden: false,
+            });
+            setForbidden(false);
+          }
         })
-        .catch(() => {
-          if (active) setSearch({ key: searchKey, items: [], failed: true });
+        .catch((error: unknown) => {
+          if (active) {
+            const is403 = isApiError(error) && error.status === 403;
+            if (is403) setForbidden(true);
+            setSearch({
+              key: searchKey,
+              items: [],
+              failed: !is403,
+              forbidden: is403,
+            });
+          }
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [searchKey, query]);
+  }, [canReadCustomers, searchKey, query]);
 
   const handleSelect = (customer: Customer) => {
     setSelected(customer);
@@ -132,7 +163,7 @@ export function CustomerPicker({
             role="combobox"
             aria-expanded={open}
             aria-invalid={invalid || undefined}
-            disabled={disabled}
+            disabled={disabled || isForbidden}
             className={cn(
               "h-8 w-full justify-between font-normal",
               !displayed && "text-muted-foreground",
@@ -193,6 +224,14 @@ export function CustomerPicker({
                   <Loader2 className="size-3.5 animate-spin" />
                   <span>{t("common.loading")}</span>
                 </div>
+              ) : isForbidden ? (
+                <div
+                  role="status"
+                  className="flex items-center gap-1.5 p-3 text-xs text-amber-600 dark:text-amber-400"
+                >
+                  <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span>{t("orders.form.customerNoPermission")}</span>
+                </div>
               ) : search?.failed ? (
                 <div
                   role="alert"
@@ -240,7 +279,15 @@ export function CustomerPicker({
           </Command>
         </PopoverContent>
       </Popover>
-      {selectedFailure === value && value ? (
+      {isForbidden ? (
+        <p
+          role="status"
+          className="mt-1 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400"
+        >
+          <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>{t("orders.form.customerNoPermission")}</span>
+        </p>
+      ) : selectedFailure === value && value ? (
         <div role="alert" className="mt-1 text-xs text-destructive">
           {t("orders.form.customerLoadError")}{" "}
           <button

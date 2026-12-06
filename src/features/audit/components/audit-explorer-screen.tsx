@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { listAuditLogsApi } from "../api/audit.api";
 import {
@@ -157,9 +158,11 @@ export function AuditExplorerScreen() {
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         const message =
-          err instanceof Error && err.message
-            ? err.message
-            : t("audit.errors.loadFailed");
+          isApiError(err) && err.status === 403
+            ? t("admin.errors.forbidden")
+            : err instanceof Error && err.message
+              ? err.message
+              : t("audit.errors.loadFailed");
         setFetchState((prev) => ({
           ...prev,
           resolvedKey: requestKey,

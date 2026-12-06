@@ -44,6 +44,7 @@ import {
 import { ActorDirectory } from "@/features/identity/client";
 import { useAuth } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
+import { isApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import {
   deleteConversationApi,
@@ -135,9 +136,11 @@ export function ConversationManagementView() {
             key: requestKey,
             data: null,
             error:
-              cause instanceof Error
-                ? cause.message
-                : t("chat.management.loadError"),
+              isApiError(cause) && cause.status === 403
+                ? t("admin.errors.forbidden")
+                : cause instanceof Error
+                  ? cause.message
+                  : t("chat.management.loadError"),
           });
         }
       });

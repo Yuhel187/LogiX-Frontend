@@ -1,6 +1,9 @@
 "use client";
 
-import { formatIdentityError } from "../../utils/error-formatter";
+import {
+  formatIdentityError,
+  getIdentityErrorKey,
+} from "../../utils/error-formatter";
 
 import * as React from "react";
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -21,6 +24,7 @@ import {
   AlertCircle,
   Loader2,
   Shield,
+  ShieldAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,7 +57,7 @@ import {
   revokeInvitationApi,
   deleteInvitationApi,
 } from "../../api/invitations.api";
-import type { OrgMember } from "../../schemas/auth.schema";
+import { IAM_PERMISSIONS, type OrgMember } from "../../schemas/auth.schema";
 import type { InvitationItem } from "../../schemas/invitation.schema";
 import { InviteMemberDialog } from "./invite-member-dialog";
 import { ManageMemberRolesDialog } from "./manage-member-roles-dialog";
@@ -66,14 +70,25 @@ interface UnifiedMembersViewProps {
 type StatusFilter = "ALL" | "ACTIVE" | "PENDING" | "OTHER";
 
 export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
-  const { user, isSuperAdmin } = useAuth();
+  const { user, isSuperAdmin, isOwner, hasPermission } = useAuth();
   const { t, locale } = useTranslation();
+
+  const canReadMembers =
+    isSuperAdmin || isOwner || hasPermission(IAM_PERMISSIONS.MEMBER_READ);
+  const canInviteMembers =
+    isSuperAdmin || isOwner || hasPermission(IAM_PERMISSIONS.MEMBER_INVITE);
+  const canAssignRoles =
+    isSuperAdmin ||
+    isOwner ||
+    hasPermission(IAM_PERMISSIONS.MEMBER_ASSIGN_ROLE);
+  const canRemoveMembers =
+    isSuperAdmin || isOwner || hasPermission(IAM_PERMISSIONS.MEMBER_REMOVE);
 
   const [members, setMembers] = useState<OrgMember[]>([]);
   const [invitations, setInvitations] = useState<InvitationItem[]>([]);
   const [now, setNow] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [isLoading, setIsLoading] = useState(canReadMembers);
+  const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
@@ -93,7 +108,15 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
   // Load both active members and invitations
   const loadData = useCallback(
     async (isCancelled?: () => boolean) => {
-      if (!isCancelled?.()) setLoadError(false);
+      if (!canReadMembers) {
+        if (!isCancelled?.()) {
+          setMembers([]);
+          setInvitations([]);
+          setLoadErrorKey("admin.errors.forbidden");
+        }
+        return false;
+      }
+      if (!isCancelled?.()) setLoadErrorKey(null);
       try {
         const [membersData, invitationsData] = await Promise.all([
           getOrganizationMembersApi(tenantId),
@@ -106,13 +129,14 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
         return true;
       } catch (err: unknown) {
         if (isCancelled?.()) return false;
-        setLoadError(true);
+        const errKey = getIdentityErrorKey(err, "phase5.loadFailed");
+        setLoadErrorKey(errKey);
         const msg = formatIdentityError(err, t, "tenant.loadMembersError");
         toast.error(msg, { id: "members-load-error" });
         return false;
       }
     },
-    [tenantId, t],
+    [canReadMembers, tenantId, t],
   );
 
   useEffect(() => {
@@ -339,27 +363,31 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleRefresh}
-            disabled={isRefreshing || isLoading}
-            className="h-10 px-4 rounded-xl gap-2 font-semibold text-sm cursor-pointer shadow-2xs hover:bg-muted/60"
-          >
-            <RotateCw
-              className={cn("size-4", isRefreshing && "animate-spin")}
-            />
-            {t("tenant.refresh")}
-          </Button>
+          {canReadMembers ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleRefresh}
+              disabled={isRefreshing || isLoading}
+              className="h-10 px-4 rounded-xl gap-2 font-semibold text-sm cursor-pointer shadow-2xs hover:bg-muted/60"
+            >
+              <RotateCw
+                className={cn("size-4", isRefreshing && "animate-spin")}
+              />
+              {t("tenant.refresh")}
+            </Button>
+          ) : null}
 
-          <Button
-            type="button"
-            onClick={() => setIsInviteDialogOpen(true)}
-            className="h-10 px-4 rounded-xl gap-2 font-semibold text-sm cursor-pointer shadow-xs bg-emerald-600 hover:bg-emerald-500 text-white"
-          >
-            <UserPlus className="size-4" />
-            {t("tenant.inviteMember")}
-          </Button>
+          {canInviteMembers ? (
+            <Button
+              type="button"
+              onClick={() => setIsInviteDialogOpen(true)}
+              className="h-10 px-4 rounded-xl gap-2 font-semibold text-sm cursor-pointer shadow-xs bg-emerald-600 hover:bg-emerald-500 text-white"
+            >
+              <UserPlus className="size-4" />
+              {t("tenant.inviteMember")}
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -490,10 +518,19 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
               </div>
             ))}
           </div>
-        ) : loadError ? (
-          <p role="alert" className="p-6 text-sm text-destructive">
-            {t("phase5.loadFailed")}
-          </p>
+        ) : loadErrorKey ? (
+          <div
+            role="alert"
+            className={cn(
+              "p-6 text-sm flex items-center gap-2",
+              loadErrorKey === "admin.errors.forbidden"
+                ? "text-amber-600 dark:text-amber-400"
+                : "text-destructive",
+            )}
+          >
+            <ShieldAlert className="size-4 shrink-0" />
+            <span>{t(loadErrorKey)}</span>
+          </div>
         ) : isEmpty ? (
           <div className="py-16 text-center text-sm text-muted-foreground flex flex-col items-center justify-center gap-2">
             <Users className="size-8 text-muted-foreground/40 mb-1" />
@@ -621,25 +658,35 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
                             </span>
                             {t("tenant.ownerProtectionNotice")}
                           </div>
+                        ) : !canAssignRoles && !canRemoveMembers ? (
+                          <div className="px-3 py-2 text-xs text-muted-foreground text-center">
+                            {t("admin.errors.forbidden")}
+                          </div>
                         ) : (
                           <>
-                            <DropdownMenuItem
-                              onClick={() => setMemberToManageRoles(member)}
-                              className="flex items-center gap-2 px-2.5 py-2 text-sm rounded-lg cursor-pointer font-medium text-foreground hover:text-emerald-600 dark:hover:text-emerald-400"
-                            >
-                              <Shield className="size-4 text-emerald-600 dark:text-emerald-400" />
-                              <span>{t("tenant.manageRoles")}</span>
-                            </DropdownMenuItem>
+                            {canAssignRoles ? (
+                              <DropdownMenuItem
+                                onClick={() => setMemberToManageRoles(member)}
+                                className="flex items-center gap-2 px-2.5 py-2 text-sm rounded-lg cursor-pointer font-medium text-foreground hover:text-emerald-600 dark:hover:text-emerald-400"
+                              >
+                                <Shield className="size-4 text-emerald-600 dark:text-emerald-400" />
+                                <span>{t("tenant.manageRoles")}</span>
+                              </DropdownMenuItem>
+                            ) : null}
 
-                            <DropdownMenuSeparator className="my-1 border-border/60" />
+                            {canAssignRoles && canRemoveMembers ? (
+                              <DropdownMenuSeparator className="my-1 border-border/60" />
+                            ) : null}
 
-                            <DropdownMenuItem
-                              onClick={() => setMemberToRemove(member)}
-                              className="text-destructive focus:text-destructive focus:bg-destructive/10 font-medium cursor-pointer rounded-lg px-2.5 py-2 text-sm flex items-center gap-2"
-                            >
-                              <Trash2 className="size-4 text-destructive" />
-                              <span>{t("tenant.removeMember")}</span>
-                            </DropdownMenuItem>
+                            {canRemoveMembers ? (
+                              <DropdownMenuItem
+                                onClick={() => setMemberToRemove(member)}
+                                className="text-destructive focus:text-destructive focus:bg-destructive/10 font-medium cursor-pointer rounded-lg px-2.5 py-2 text-sm flex items-center gap-2"
+                              >
+                                <Trash2 className="size-4 text-destructive" />
+                                <span>{t("tenant.removeMember")}</span>
+                              </DropdownMenuItem>
+                            ) : null}
                           </>
                         )}
                       </DropdownMenuContent>
@@ -759,51 +806,59 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
                             t("tenant.colActions")}
                         </DropdownMenuLabel>
 
-                        <DropdownMenuItem
-                          onClick={() => handleCopyInviteLink(inv)}
-                          className="flex items-center gap-2 px-2.5 py-2 text-sm rounded-lg cursor-pointer"
-                        >
-                          <Copy className="size-4 text-muted-foreground" />
-                          <span>{t("iam.invitations.copyLink")}</span>
-                        </DropdownMenuItem>
-
-                        {isPending && (
+                        {!canInviteMembers ? (
+                          <div className="px-3 py-2 text-xs text-muted-foreground text-center">
+                            {t("admin.errors.forbidden")}
+                          </div>
+                        ) : (
                           <>
                             <DropdownMenuItem
-                              onClick={() => handleResendInvitation(inv)}
+                              onClick={() => handleCopyInviteLink(inv)}
                               className="flex items-center gap-2 px-2.5 py-2 text-sm rounded-lg cursor-pointer"
                             >
-                              <Send className="size-4 text-muted-foreground" />
-                              <span>{t("iam.invitations.resend")}</span>
+                              <Copy className="size-4 text-muted-foreground" />
+                              <span>{t("iam.invitations.copyLink")}</span>
                             </DropdownMenuItem>
 
-                            <DropdownMenuSeparator className="my-1 border-border/60" />
+                            {isPending && (
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() => handleResendInvitation(inv)}
+                                  className="flex items-center gap-2 px-2.5 py-2 text-sm rounded-lg cursor-pointer"
+                                >
+                                  <Send className="size-4 text-muted-foreground" />
+                                  <span>{t("iam.invitations.resend")}</span>
+                                </DropdownMenuItem>
 
-                            <DropdownMenuItem
-                              onClick={() => setInvitationToRevoke(inv)}
-                              className="text-destructive focus:text-destructive focus:bg-destructive/10 font-medium cursor-pointer rounded-lg px-2.5 py-2 text-sm flex items-center gap-2"
-                            >
-                              <Ban className="size-4 text-destructive" />
-                              <span>
-                                {t("tenant.revokeInvite") ||
-                                  t("iam.invitations.table.revoke")}
-                              </span>
-                            </DropdownMenuItem>
-                          </>
-                        )}
+                                <DropdownMenuSeparator className="my-1 border-border/60" />
 
-                        {(inv.status === "REVOKED" ||
-                          inv.status === "EXPIRED" ||
-                          inv.status === "ACCEPTED") && (
-                          <>
-                            <DropdownMenuSeparator className="my-1 border-border/60" />
-                            <DropdownMenuItem
-                              onClick={() => handleDeleteInvitation(inv.id)}
-                              className="text-destructive focus:text-destructive focus:bg-destructive/10 font-medium cursor-pointer rounded-lg px-2.5 py-2 text-sm flex items-center gap-2"
-                            >
-                              <Trash2 className="size-4 text-destructive" />
-                              <span>{t("iam.invitations.delete")}</span>
-                            </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => setInvitationToRevoke(inv)}
+                                  className="text-destructive focus:text-destructive focus:bg-destructive/10 font-medium cursor-pointer rounded-lg px-2.5 py-2 text-sm flex items-center gap-2"
+                                >
+                                  <Ban className="size-4 text-destructive" />
+                                  <span>
+                                    {t("tenant.revokeInvite") ||
+                                      t("iam.invitations.table.revoke")}
+                                  </span>
+                                </DropdownMenuItem>
+                              </>
+                            )}
+
+                            {(inv.status === "REVOKED" ||
+                              inv.status === "EXPIRED" ||
+                              inv.status === "ACCEPTED") && (
+                              <>
+                                <DropdownMenuSeparator className="my-1 border-border/60" />
+                                <DropdownMenuItem
+                                  onClick={() => handleDeleteInvitation(inv.id)}
+                                  className="text-destructive focus:text-destructive focus:bg-destructive/10 font-medium cursor-pointer rounded-lg px-2.5 py-2 text-sm flex items-center gap-2"
+                                >
+                                  <Trash2 className="size-4 text-destructive" />
+                                  <span>{t("iam.invitations.delete")}</span>
+                                </DropdownMenuItem>
+                              </>
+                            )}
                           </>
                         )}
                       </DropdownMenuContent>

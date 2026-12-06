@@ -1,6 +1,9 @@
 "use client";
 
-import { formatIdentityError } from "../../utils/error-formatter";
+import {
+  formatIdentityError,
+  getIdentityErrorKey,
+} from "../../utils/error-formatter";
 
 import React, { useState, useEffect, useEffectEvent, useMemo } from "react";
 import {
@@ -45,7 +48,7 @@ export function RolePermissionMatrixDialog({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
 
   const isOwnerRole = role?.code === "OWNER";
   const notifyLoadError = useEffectEvent((err: unknown) => {
@@ -59,7 +62,7 @@ export function RolePermissionMatrixDialog({
     let isMounted = true;
     (async () => {
       setIsLoading(true);
-      setLoadFailed(false);
+      setLoadErrorKey(null);
       setSelectedIds(new Set());
       try {
         const [perms, roleDetail] = await Promise.all([
@@ -74,7 +77,7 @@ export function RolePermissionMatrixDialog({
         }
       } catch (err: unknown) {
         if (isMounted) {
-          setLoadFailed(true);
+          setLoadErrorKey(getIdentityErrorKey(err, "phase5.loadFailed"));
           notifyLoadError(err);
         }
       } finally {
@@ -173,7 +176,7 @@ export function RolePermissionMatrixDialog({
 
   // Lưu ma trận phân quyền
   const handleSave = async () => {
-    if (!role || isOwnerRole || loadFailed || isLoading) return;
+    if (!role || isOwnerRole || Boolean(loadErrorKey) || isLoading) return;
 
     setIsSaving(true);
     try {
@@ -198,9 +201,9 @@ export function RolePermissionMatrixDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[95vw] sm:max-w-4xl lg:max-w-5xl max-h-[88vh] flex flex-col p-0 overflow-hidden">
-        {loadFailed && (
+        {loadErrorKey && (
           <p role="alert" className="p-4 text-sm text-destructive">
-            {t("phase5.loadFailed")}
+            {t(loadErrorKey)}
           </p>
         )}
         {/* Header */}
@@ -380,7 +383,7 @@ export function RolePermissionMatrixDialog({
             {!isOwnerRole && (
               <Button
                 onClick={handleSave}
-                disabled={isSaving || isLoading || loadFailed}
+                disabled={isSaving || isLoading || Boolean(loadErrorKey)}
                 className="h-10 px-5 rounded-xl font-semibold gap-2 cursor-pointer shadow-xs bg-emerald-600 hover:bg-emerald-500 text-white text-sm"
               >
                 {isSaving ? (

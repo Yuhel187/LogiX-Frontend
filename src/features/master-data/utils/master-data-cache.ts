@@ -1,4 +1,5 @@
 import { getStoredAccessToken } from "@/features/identity/api/auth.api";
+import { isApiError } from "@/lib/api";
 import { getWarehouseApi, listWarehousesApi } from "../api/warehouses.api";
 import { getProductApi, listProductsApi } from "../api/products.api";
 import { getVehicleApi, listVehiclesApi } from "../api/vehicles.api";
@@ -232,10 +233,10 @@ export async function getCachedDriverById(
 export async function resolveWarehousesByIds(
   ids: string[],
   options?: { forceRefresh?: boolean; tenantId?: string | null }
-): Promise<{ items: Record<string, Warehouse>; failed: boolean }> {
+): Promise<{ items: Record<string, Warehouse>; failed: boolean; forbidden: boolean }> {
   const uniqueIds = [...new Set(ids.filter(Boolean))];
   if (uniqueIds.length === 0) {
-    return { items: {}, failed: false };
+    return { items: {}, failed: false, forbidden: false };
   }
 
   const store = getStore(options?.tenantId);
@@ -256,7 +257,7 @@ export async function resolveWarehousesByIds(
   }
 
   if (missingIds.length === 0) {
-    return { items, failed: false };
+    return { items, failed: false, forbidden: false };
   }
 
   // Batch warm with a single list page when more than 1 warehouse is missing
@@ -276,13 +277,16 @@ export async function resolveWarehousesByIds(
         }
       }
       missingIds = stillMissing;
-    } catch {
-      // Fallback to individual lookups if list warm fails
+    } catch (error: unknown) {
+      if (isApiError(error) && error.status === 403) {
+        return { items, failed: false, forbidden: true };
+      }
+      // Fallback to individual lookups if list warm fails for non-permission reasons
     }
   }
 
   if (missingIds.length === 0) {
-    return { items, failed: false };
+    return { items, failed: false, forbidden: false };
   }
 
   const results = await Promise.allSettled(
@@ -296,24 +300,27 @@ export async function resolveWarehousesByIds(
   );
 
   let failed = false;
+  let forbidden = false;
   for (const result of results) {
     if (result.status === "fulfilled") {
       items[result.value.id] = result.value;
+    } else if (isApiError(result.reason) && result.reason.status === 403) {
+      forbidden = true;
     } else {
       failed = true;
     }
   }
 
-  return { items, failed };
+  return { items, failed, forbidden };
 }
 
 export async function resolveProductsByIds(
   ids: string[],
   options?: { forceRefresh?: boolean; tenantId?: string | null }
-): Promise<{ items: Record<string, Product>; failed: boolean }> {
+): Promise<{ items: Record<string, Product>; failed: boolean; forbidden: boolean }> {
   const uniqueIds = [...new Set(ids.filter(Boolean))];
   if (uniqueIds.length === 0) {
-    return { items: {}, failed: false };
+    return { items: {}, failed: false, forbidden: false };
   }
 
   const store = getStore(options?.tenantId);
@@ -334,7 +341,7 @@ export async function resolveProductsByIds(
   }
 
   if (missingIds.length === 0) {
-    return { items, failed: false };
+    return { items, failed: false, forbidden: false };
   }
 
   // Batch warm with a single list page when more than 1 product is missing
@@ -354,13 +361,16 @@ export async function resolveProductsByIds(
         }
       }
       missingIds = stillMissing;
-    } catch {
-      // Fallback to individual lookups if list warm fails
+    } catch (error: unknown) {
+      if (isApiError(error) && error.status === 403) {
+        return { items, failed: false, forbidden: true };
+      }
+      // Fallback to individual lookups if list warm fails for non-permission reasons
     }
   }
 
   if (missingIds.length === 0) {
-    return { items, failed: false };
+    return { items, failed: false, forbidden: false };
   }
 
   const results = await Promise.allSettled(
@@ -374,13 +384,16 @@ export async function resolveProductsByIds(
   );
 
   let failed = false;
+  let forbidden = false;
   for (const result of results) {
     if (result.status === "fulfilled") {
       items[result.value.id] = result.value;
+    } else if (isApiError(result.reason) && result.reason.status === 403) {
+      forbidden = true;
     } else {
       failed = true;
     }
   }
 
-  return { items, failed };
+  return { items, failed, forbidden };
 }

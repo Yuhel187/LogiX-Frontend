@@ -419,11 +419,14 @@ export function BroadcastCenterScreen() {
           isLoadingMore: false,
         };
       });
-    } catch {
+    } catch (err: unknown) {
       setHistoryState((prev) => ({
         ...prev,
         isLoadingMore: false,
-        loadError: t("notifications.broadcast.table.loadError"),
+        loadError:
+          isApiError(err) && err.status === 403
+            ? t("notifications.broadcast.errors.forbidden")
+            : t("notifications.broadcast.table.loadError"),
       }));
     }
   };

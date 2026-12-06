@@ -17,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { isApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { toast } from "sonner";
 import {
@@ -67,8 +68,14 @@ export function CustomerAddressesDialog({
         .then((data) => {
           if (active) setAddresses(data);
         })
-        .catch(() => {
-          if (active) toast.error(t("common.error"));
+        .catch((err: unknown) => {
+          if (active) {
+            toast.error(
+              isApiError(err) && err.status === 403
+                ? t("admin.errors.forbidden")
+                : t("common.error")
+            );
+          }
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -87,8 +94,12 @@ export function CustomerAddressesDialog({
       await setDefaultCustomerAddressApi(customer.id, addressId);
       toast.success(t("masterData.customer.setDefaultSuccess"));
       setReloadKey((k) => k + 1);
-    } catch {
-      toast.error(t("common.error"));
+    } catch (err: unknown) {
+      toast.error(
+        isApiError(err) && err.status === 403
+          ? t("admin.errors.forbidden")
+          : t("common.error")
+      );
     }
   };
 
@@ -101,8 +112,12 @@ export function CustomerAddressesDialog({
       await setCustomerAddressStatusApi(customer.id, addressId, action);
       toast.success(t("masterData.actionSuccess"));
       setReloadKey((k) => k + 1);
-    } catch {
-      toast.error(t("common.error"));
+    } catch (err: unknown) {
+      toast.error(
+        isApiError(err) && err.status === 403
+          ? t("admin.errors.forbidden")
+          : t("common.error")
+      );
     }
   };
 

@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/sheet";
 import { useBoundedRefresh } from "@/lib/api/use-bounded-refresh";
 import { useAuth } from "@/lib/auth";
+import { isApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { getBroadcastByIdApi } from "../api/broadcasts.api";
@@ -119,12 +120,15 @@ export function BroadcastDetailSheet({
         });
         onItemUpdated?.(item);
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setDetailState((prev) => ({
           resolvedKey: requestKey,
           item: prev.item && prev.item.id === broadcastId ? prev.item : null,
-          error: t("notifications.broadcast.detail.loadError"),
+          error:
+            isApiError(err) && err.status === 403
+              ? t("notifications.broadcast.errors.forbidden")
+              : t("notifications.broadcast.detail.loadError"),
         }));
       });
 

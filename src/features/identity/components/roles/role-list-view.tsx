@@ -1,6 +1,9 @@
 "use client";
 
-import { formatIdentityError } from "../../utils/error-formatter";
+import {
+  formatIdentityError,
+  getIdentityErrorKey,
+} from "../../utils/error-formatter";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
@@ -32,6 +35,7 @@ import { useAuth } from "@/lib/auth";
 import { PermissionGuard } from "@/components/shared/permission-guard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getRolesApi } from "../../api/roles.api";
+import { IAM_PERMISSIONS } from "../../schemas/auth.schema";
 import type { RoleItem } from "../../schemas/role.schema";
 import { cn } from "@/lib/utils";
 import { CreateEditRoleDialog } from "./create-edit-role-dialog";
@@ -48,7 +52,7 @@ export function RoleListView({ tenantId }: RoleListViewProps) {
 
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Dialog states
@@ -61,26 +65,34 @@ export function RoleListView({ tenantId }: RoleListViewProps) {
   const [matrixOpen, setMatrixOpen] = useState(false);
   const [roleForMatrix, setRoleForMatrix] = useState<RoleItem | null>(null);
 
-  const canManage = isSuperAdmin || isOwner || hasPermission("iam:role:manage");
+  const canRead = isSuperAdmin || isOwner || hasPermission(IAM_PERMISSIONS.ROLE_READ);
+  const canManage = isSuperAdmin || isOwner || hasPermission(IAM_PERMISSIONS.ROLE_MANAGE);
 
   const effectiveTenantId = tenantId || activeTenant?.id;
 
   const loadRoles = useCallback(async () => {
+    if (!canRead) {
+      setRoles([]);
+      setLoadErrorKey("admin.errors.forbidden");
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
-    setLoadFailed(false);
+    setLoadErrorKey(null);
     try {
       const data = await getRolesApi(effectiveTenantId);
       setRoles(data);
     } catch (err: unknown) {
-      setLoadFailed(true);
+      setLoadErrorKey(getIdentityErrorKey(err, "phase5.loadFailed"));
       const msg = formatIdentityError(err, t, "tenant.loadRolesError");
       toast.error(msg, { id: "roles-load-error" });
     } finally {
       setIsLoading(false);
     }
-  }, [effectiveTenantId, t]);
+  }, [canRead, effectiveTenantId, t]);
 
   useEffect(() => {
+    if (!canRead) return;
     let isMounted = true;
     (async () => {
       try {
@@ -90,7 +102,7 @@ export function RoleListView({ tenantId }: RoleListViewProps) {
         }
       } catch (err: unknown) {
         if (isMounted) {
-          setLoadFailed(true);
+          setLoadErrorKey(getIdentityErrorKey(err, "phase5.loadFailed"));
           const msg = formatIdentityError(err, t, "tenant.loadRolesError");
           toast.error(msg, { id: "roles-load-error" });
         }
@@ -104,7 +116,12 @@ export function RoleListView({ tenantId }: RoleListViewProps) {
     return () => {
       isMounted = false;
     };
-  }, [effectiveTenantId, t]);
+  }, [canRead, effectiveTenantId, t]);
+
+  const effectiveLoading = canRead && isLoading;
+  const effectiveLoadErrorKey = !canRead
+    ? "admin.errors.forbidden"
+    : loadErrorKey;
 
   const filteredRoles = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -183,7 +200,7 @@ export function RoleListView({ tenantId }: RoleListViewProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading ? (
+            {effectiveLoading ? (
               Array.from({ length: 5 }).map((_, idx) => (
                 <TableRow key={`skeleton-${idx}`}>
                   <TableCell>
@@ -206,14 +223,14 @@ export function RoleListView({ tenantId }: RoleListViewProps) {
                   </TableCell>
                 </TableRow>
               ))
-            ) : loadFailed ? (
+            ) : effectiveLoadErrorKey ? (
               <TableRow>
                 <TableCell
                   colSpan={6}
                   role="alert"
                   className="p-6 text-sm text-destructive"
                 >
-                  {t("phase5.loadFailed")}
+                  {t(effectiveLoadErrorKey)}
                 </TableCell>
               </TableRow>
             ) : filteredRoles.length === 0 ? (

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Clock, ExternalLink, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, ExternalLink, RefreshCw, ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { isApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { formatDecimal } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
 import {
@@ -23,6 +25,7 @@ import {
   listEligibleShipmentsApi,
   removeShipmentsApi,
 } from "../api/trips.api";
+import { TRANSPORT_PERMISSIONS } from "../constants/transport-permissions";
 import { useMutationIntent } from "../hooks/use-mutation-intent";
 import type {
   EligibleShipment,
@@ -55,6 +58,9 @@ export function TripManifestPanel({
   onReload,
 }: TripManifestPanelProps) {
   const { t, locale } = useTranslation();
+  const { hasPermission } = useAuth();
+  const canReadEligiblePool =
+    canUpdate && hasPermission(TRANSPORT_PERMISSIONS.tripCreate);
   const [page, setPage] = useState(1);
   const [poolResult, setPoolResult] = useState<{
     key: string;
@@ -93,13 +99,16 @@ export function TripManifestPanel({
   const eligible = currentPool?.items ?? [];
   const totalEligible = currentPool?.total ?? 0;
   const poolError = currentPool?.error ?? null;
-  const loadingPool = tripActive && currentPool === null;
+  const poolForbidden =
+    !canReadEligiblePool ||
+    (isApiError(poolError) && poolError.status === 403);
+  const loadingPool = tripActive && !poolForbidden && currentPool === null;
   const totalPages = Math.max(1, Math.ceil(totalEligible / 20));
   const isOperationPending =
     Boolean(addIntent.intent) || Boolean(removeIntent.intent);
 
   useEffect(() => {
-    if (!tripActive) return;
+    if (!tripActive || !canReadEligiblePool) return;
     const controller = new AbortController();
     listEligibleShipmentsApi(
       { warehouseId: trip.warehouseId, page, pageSize: 20 },
@@ -126,7 +135,7 @@ export function TripManifestPanel({
         }
       });
     return () => controller.abort();
-  }, [page, poolKey, trip.warehouseId, tripActive]);
+  }, [canReadEligiblePool, page, poolKey, trip.warehouseId, tripActive]);
 
   const handleOperation = (
     kind: OperationKind,
@@ -498,21 +507,28 @@ export function TripManifestPanel({
                 {t("transport.manifest.poolDescription")}
               </p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loadingPool}
-              onClick={() => setRetryPool((value) => value + 1)}
-            >
-              <RefreshCw
-                aria-hidden="true"
-                className={loadingPool ? "size-3.5 animate-spin" : "size-3.5"}
-              />
-              {t("transport.manifest.refreshPool")}
-            </Button>
+            {!poolForbidden ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loadingPool}
+                onClick={() => setRetryPool((value) => value + 1)}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={loadingPool ? "size-3.5 animate-spin" : "size-3.5"}
+                />
+                {t("transport.manifest.refreshPool")}
+              </Button>
+            ) : null}
           </header>
-          {poolError !== null ? (
+          {poolForbidden ? (
+            <Alert>
+              <ShieldAlert aria-hidden="true" className="size-4" />
+              <AlertDescription>{t("transport.manifest.poolNoPermission")}</AlertDescription>
+            </Alert>
+          ) : poolError !== null ? (
             <Alert variant="destructive">
               <AlertCircle aria-hidden="true" />
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
@@ -526,7 +542,7 @@ export function TripManifestPanel({
               </AlertDescription>
             </Alert>
           ) : null}
-          {loadingPool ? (
+          {poolForbidden ? null : loadingPool ? (
             <div className="space-y-2" role="status">
               <span className="sr-only">{t("transport.states.loadingPool")}</span>
               <Skeleton className="h-8 w-full" />

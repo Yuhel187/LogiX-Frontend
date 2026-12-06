@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { isApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { listScheduleRunsApi } from "../api/schedules.api";
@@ -41,6 +42,7 @@ export interface ScheduleRunsSheetProps {
   schedule: ScheduleItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  canManage?: boolean;
   onPause: (schedule: ScheduleItem) => Promise<void>;
   onResume: (schedule: ScheduleItem) => Promise<void>;
   onRequestCancel: (schedule: ScheduleItem) => void;
@@ -61,6 +63,7 @@ export function ScheduleRunsSheet({
   schedule,
   open,
   onOpenChange,
+  canManage = false,
   onPause,
   onResume,
   onRequestCancel,
@@ -89,12 +92,14 @@ export function ScheduleRunsSheet({
         setError(null);
         setLoadedKey(activeKey);
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setError(
-          err instanceof Error && err.message
-            ? err.message
-            : t("schedules.runs.loadError"),
+          isApiError(err) && err.status === 403
+            ? t("admin.errors.forbidden")
+            : err instanceof Error && err.message
+              ? err.message
+              : t("schedules.runs.loadError"),
         );
         setLoadedKey(activeKey);
       });
@@ -121,11 +126,12 @@ export function ScheduleRunsSheet({
   }
 
   const isBusy = busyActionId === schedule.scheduleId;
-  const canPause = schedule.status === SCHEDULE_STATUSES.ACTIVE;
-  const canResume = schedule.status === SCHEDULE_STATUSES.PAUSED;
+  const canPause = canManage && schedule.status === SCHEDULE_STATUSES.ACTIVE;
+  const canResume = canManage && schedule.status === SCHEDULE_STATUSES.PAUSED;
   const canCancel =
-    schedule.status === SCHEDULE_STATUSES.ACTIVE ||
-    schedule.status === SCHEDULE_STATUSES.PAUSED;
+    canManage &&
+    (schedule.status === SCHEDULE_STATUSES.ACTIVE ||
+      schedule.status === SCHEDULE_STATUSES.PAUSED);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

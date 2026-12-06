@@ -30,6 +30,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/lib/auth";
+import { isApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { formatDateTime, formatDecimal } from "@/lib/format";
 import { useBoundedRefresh } from "@/lib/api/use-bounded-refresh";
@@ -106,6 +107,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
   if (failure) {
     const resolved = resolveOrderError(failure.cause, t);
     const notFound = resolved.reason === "ORDER_NOT_FOUND";
+    const forbidden = isApiError(failure.cause) && failure.cause.status === 403;
     return (
       <Empty className="border py-16">
         <EmptyHeader>
@@ -113,7 +115,11 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
             <FileX />
           </EmptyMedia>
           <EmptyTitle>
-            {notFound ? t("orders.detail.notFoundTitle") : t("orders.detail.loadFailedTitle")}
+            {notFound
+              ? t("orders.detail.notFoundTitle")
+              : forbidden
+                ? t("orders.detail.forbiddenTitle")
+                : t("orders.detail.loadFailedTitle")}
           </EmptyTitle>
           <EmptyDescription>{resolved.message}</EmptyDescription>
         </EmptyHeader>
@@ -121,7 +127,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
           <Button variant="outline" asChild>
             <Link href="/orders">{t("orders.actions.backToList")}</Link>
           </Button>
-          {notFound ? null : (
+          {notFound || forbidden ? null : (
             <Button onClick={reload}>{t("orders.actions.retry")}</Button>
           )}
         </EmptyContent>
