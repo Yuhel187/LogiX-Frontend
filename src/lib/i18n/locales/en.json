@@ -741,7 +741,7 @@
       "confirmDescription": "Confirm this change for the shipment shown below.",
       "start-picking": "Start picking",
       "mark-ready": "Confirm packing",
-      "dispatch": "Confirm dispatch",
+      "dispatch": "Direct dispatch (no trip)",
       "mark-delivered": "Confirm delivered",
       "mark-failed": "Confirm delivery failed"
     },
@@ -752,12 +752,19 @@
       "mark-failed": "Confirm that delivery failed and provide a reason. This does not cancel the order or automatically return stock."
     },
     "dispatch": {
-      "warning": "You cannot undo dispatch or cancel the order after confirming. Stock will be deducted when processing finishes. Check the shipment carefully before confirming.",
+      "warning": "This dispatches the shipment directly from the warehouse without assigning it to an internal delivery trip. Stock will be deducted immediately and cannot be undone.",
       "versions": "Shipment update {shipment} · Order update {order}",
       "unknownOutcome": "If the connection is lost, dispatch may still be in progress. You can try again in this dialog, or close it and select Refresh to check the status. Do not confirm dispatch again while the shipment is being processed.",
       "processing": "Dispatch processing",
       "processingDescription": "Dispatch does not have a final result yet, so other actions are temporarily unavailable for this shipment. Select Refresh to check progress. Stock may not have been deducted yet.",
-      "rejected": "This shipment could not be dispatched. Reload the latest data and check its status before trying again."
+      "rejected": "This shipment could not be dispatched. Reload the latest data and check its status before trying again.",
+      "directWarningTitle": "Warning: Direct dispatch without a delivery trip",
+      "directExamples": "Use only for handoffs outside the internal fleet — for example, customer self-pickup at the warehouse, external carrier/freight drop-off, or direct counter handoff.",
+      "directNoTripConsequence": "Once confirmed, stock is deducted immediately and this shipment can NO LONGER be added to any delivery trip (nor undone or canceled).",
+      "directFleetAlternative": "To deliver with internal vehicles and drivers, close this dialog, keep the shipment in Ready to Ship status, and assign it inside Routes & Trips.",
+      "directAcknowledge": "I understand the warning and confirm direct dispatch (without a trip) for this shipment.",
+      "assignedToTripNotice": "This shipment is already assigned to a delivery trip. Stock issue and dispatch will occur automatically when that trip departs.",
+      "viewAssignedTrip": "View assigned trip"
     },
     "errors": {
       "conflict": "This action cannot be completed in the current state. Reload the latest data before continuing.",

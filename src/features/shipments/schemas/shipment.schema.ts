@@ -29,6 +29,7 @@ export const shipmentSummarySchema = z.object({
   orderNumber: z.string(),
   warehouseId: z.string().uuid(),
   reservationGroupId: z.string().uuid(),
+  assignedTripId: z.string().uuid().nullable().optional().default(null),
   status: shipmentStatusSchema,
   version,
   totalWeight: decimal,
