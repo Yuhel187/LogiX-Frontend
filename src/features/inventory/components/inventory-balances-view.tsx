@@ -2,14 +2,29 @@
 
 import * as React from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Plus, History, RefreshCw, ShieldAlert } from "lucide-react";
+import { Download, Plus, History, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ExportReportDialog } from "@/components/shared/export-report-dialog";
+import {
+  PRODUCT_READ_ANY_PERMISSIONS,
+  WAREHOUSE_READ_ANY_PERMISSIONS,
+  resolveProductsByIds,
+  resolveWarehousesByIds,
+} from "@/features/master-data";
 import { isApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import {
+  fetchAllPages,
+  sumDecimalValues,
+  type ExportColumn,
+  type ExportFilterEntry,
+} from "@/lib/export";
+import { formatDateTime } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
 import { listBalancesApi } from "../api/inventory.api";
 import type { InventoryBalance } from "../schemas/inventory.schema";
+import { formatQuantity } from "../utils/quantity";
 import { BalanceFilters } from "./balance-filters";
 import { BalancesTable } from "./balances-table";
 import { StockReceiptDialog } from "./stock-receipt-dialog";
@@ -18,14 +33,24 @@ import { LowStockThresholdDialog } from "./low-stock-threshold-dialog";
 import { MovementHistorySheet } from "./movement-history-sheet";
 import { resolveErrorMessage } from "../utils/error";
 
+interface ExportableInventoryBalance extends InventoryBalance {
+  warehouseCode?: string;
+  warehouseName?: string;
+  productSku?: string;
+  productName?: string;
+  baseUnit?: string;
+}
+
 export function InventoryBalancesView() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { t } = useTranslation();
-  const { hasPermission } = useAuth();
+  const { t, locale } = useTranslation();
+  const { activeTenant, hasPermission, hasAnyPermission } = useAuth();
   const canReadStock = hasPermission("inventory:stock:read");
   const canAdjustStock = hasPermission("inventory:stock:adjust");
+  const canReadWarehouses = hasAnyPermission([...WAREHOUSE_READ_ANY_PERMISSIONS]);
+  const canReadProducts = hasAnyPermission([...PRODUCT_READ_ANY_PERMISSIONS]);
 
   // Read URL params
   const warehouseId = searchParams.get("warehouseId") || undefined;
@@ -120,6 +145,187 @@ export function InventoryBalancesView() {
     productLabel?: string;
   } | null>(null);
   const [globalMovementOpen, setGlobalMovementOpen] = React.useState(false);
+  const [exportOpen, setExportOpen] = React.useState(false);
+
+  const exportColumns = React.useMemo<ExportColumn<ExportableInventoryBalance>[]>(
+    () => [
+      {
+        key: "warehouseCode",
+        header: t("reports.export.columns.warehouseCode"),
+        getValue: (row) => row.warehouseCode || "—",
+        width: 13,
+      },
+      {
+        key: "warehouseName",
+        header: t("reports.export.columns.warehouseName"),
+        getValue: (row) =>
+          row.warehouseName || t("displayLabels.unavailable"),
+        width: 22,
+      },
+      {
+        key: "productSku",
+        header: t("reports.export.columns.productSku"),
+        getValue: (row) => row.productSku || "—",
+        width: 15,
+      },
+      {
+        key: "productName",
+        header: t("reports.export.columns.productName"),
+        getValue: (row) =>
+          row.productName || t("displayLabels.unavailable"),
+        width: 26,
+      },
+      {
+        key: "baseUnit",
+        header: t("reports.export.columns.unit"),
+        getValue: (row) => row.baseUnit || "—",
+        align: "center",
+        width: 10,
+      },
+      {
+        key: "onHandQuantity",
+        header: t("reports.export.columns.onHand"),
+        type: "number",
+        getValue: (row) => Number(row.onHandQuantity),
+        formatDisplay: (row) => formatQuantity(row.onHandQuantity),
+        summary: (rows) => sumDecimalValues(rows.map((r) => r.onHandQuantity)),
+        width: 14,
+      },
+      {
+        key: "reservedQuantity",
+        header: t("reports.export.columns.reserved"),
+        type: "number",
+        getValue: (row) => Number(row.reservedQuantity),
+        formatDisplay: (row) => formatQuantity(row.reservedQuantity),
+        summary: (rows) => sumDecimalValues(rows.map((r) => r.reservedQuantity)),
+        width: 14,
+      },
+      {
+        key: "availableQuantity",
+        header: t("reports.export.columns.available"),
+        type: "number",
+        getValue: (row) => Number(row.availableQuantity),
+        formatDisplay: (row) => formatQuantity(row.availableQuantity),
+        summary: (rows) =>
+          sumDecimalValues(rows.map((r) => r.availableQuantity)),
+        width: 14,
+      },
+      {
+        key: "lowStockThreshold",
+        header: t("reports.export.columns.threshold"),
+        type: "number",
+        getValue: (row) => Number(row.lowStockThreshold),
+        formatDisplay: (row) => formatQuantity(row.lowStockThreshold),
+        width: 14,
+      },
+      {
+        key: "stockStatus",
+        header: t("reports.export.columns.stockStatus"),
+        align: "center",
+        getValue: (row) =>
+          row.isLowStock
+            ? t("reports.export.values.lowStock")
+            : t("reports.export.values.inStock"),
+        width: 16,
+      },
+      {
+        key: "updatedAt",
+        header: t("reports.export.columns.updatedAt"),
+        type: "date",
+        getValue: (row) => formatDateTime(row.updatedAt, locale),
+        width: 18,
+      },
+    ],
+    [locale, t]
+  );
+
+  const exportActiveFilters = React.useMemo<ExportFilterEntry[]>(() => {
+    const entries: ExportFilterEntry[] = [];
+    if (warehouseId) {
+      entries.push({
+        label: t("reports.export.columns.warehouseName"),
+        value: t("reports.export.filters.selected"),
+      });
+    }
+    if (productId) {
+      entries.push({
+        label: t("reports.export.columns.productName"),
+        value: t("reports.export.filters.selected"),
+      });
+    }
+    if (lowStockOnly) {
+      entries.push({
+        label: t("reports.export.columns.stockStatus"),
+        value: t("reports.export.values.lowStock"),
+      });
+    }
+    return entries;
+  }, [lowStockOnly, productId, t, warehouseId]);
+
+  const fetchAllBalancesForExport = React.useCallback(
+    (
+      signal: AbortSignal,
+      onProgress: (loaded: number, expected: number) => void
+    ) =>
+      fetchAllPages<ExportableInventoryBalance>({
+        fetchPage: async (pageNum, size, abortSignal) => {
+          const res = await listBalancesApi(
+            {
+              warehouseId,
+              productId,
+              lowStockOnly: lowStockOnly || undefined,
+              page: pageNum,
+              pageSize: size,
+            },
+            abortSignal
+          );
+          return { items: res.items, total: res.total };
+        },
+        signal,
+        onProgress,
+      }),
+    [lowStockOnly, productId, warehouseId]
+  );
+
+  const enrichBalancesForExport = React.useCallback(
+    async (
+      rows: ExportableInventoryBalance[],
+      signal: AbortSignal
+    ): Promise<ExportableInventoryBalance[]> => {
+      const tenantId = activeTenant?.id;
+      if (!tenantId || rows.length === 0) return rows;
+
+      const warehouseIds = [...new Set(rows.map((r) => r.warehouseId))];
+      const productIds = [...new Set(rows.map((r) => r.productId))];
+
+      const [warehouseResolved, productResolved] = await Promise.all([
+        canReadWarehouses
+          ? resolveWarehousesByIds(warehouseIds, { tenantId })
+          : Promise.resolve({ items: {} as Record<string, { code: string; name: string }> }),
+        canReadProducts
+          ? resolveProductsByIds(productIds, { tenantId })
+          : Promise.resolve({
+              items: {} as Record<string, { sku: string; name: string; baseUnit: string }>,
+            }),
+      ]);
+
+      if (signal.aborted) return rows;
+
+      return rows.map((row) => {
+        const wh = warehouseResolved.items[row.warehouseId];
+        const prod = productResolved.items[row.productId];
+        return {
+          ...row,
+          warehouseCode: wh?.code,
+          warehouseName: wh?.name,
+          productSku: prod?.sku,
+          productName: prod?.name,
+          baseUnit: prod?.baseUnit,
+        };
+      });
+    },
+    [activeTenant?.id, canReadProducts, canReadWarehouses]
+  );
 
   // URL sync helper
   const updateUrl = (updates: Record<string, string | null | undefined>) => {
@@ -180,6 +386,17 @@ export function InventoryBalancesView() {
             >
               <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Làm mới</span>
+            </Button>
+          ) : null}
+
+          {canReadStock && !isForbidden ? (
+            <Button
+              variant="outline"
+              onClick={() => setExportOpen(true)}
+              disabled={loading || Boolean(error)}
+            >
+              <Download className="size-4" aria-hidden="true" />
+              <span>{t("reports.export.button")}</span>
             </Button>
           ) : null}
 
@@ -303,6 +520,23 @@ export function InventoryBalancesView() {
         open={globalMovementOpen}
         onOpenChange={setGlobalMovementOpen}
       />
+
+      {canReadStock && !isForbidden ? (
+        <ExportReportDialog
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          defaultTitle={t("reports.export.titles.inventory")}
+          subtitle={t("reports.export.subtitles.inventory")}
+          fileNameBase="logix-inventory-report"
+          sheetName={t("reports.export.sheets.inventory")}
+          columns={exportColumns}
+          currentPageItems={balances}
+          totalRecords={total}
+          activeFilters={exportActiveFilters}
+          fetchAllFiltered={fetchAllBalancesForExport}
+          prepareRows={enrichBalancesForExport}
+        />
+      ) : null}
     </div>
   );
 }

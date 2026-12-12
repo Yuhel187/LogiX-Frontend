@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, RefreshCw } from "lucide-react";
+import { Download, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,8 +23,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { WarehousePicker } from "@/features/master-data";
+import { ExportReportDialog } from "@/components/shared/export-report-dialog";
+import {
+  DRIVER_PERMISSIONS,
+  VEHICLE_READ_ANY_PERMISSIONS,
+  WarehousePicker,
+  getCachedDriverById,
+  getCachedVehicleById,
+} from "@/features/master-data";
 import { useAuth } from "@/lib/auth";
+import {
+  fetchAllPages,
+  sumDecimalValues,
+  type ExportColumn,
+  type ExportFilterEntry,
+} from "@/lib/export";
 import { formatDateTime, formatDecimal } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
 import { TRANSPORT_PERMISSIONS } from "../constants/transport-permissions";
@@ -33,11 +46,22 @@ import { listTripsApi } from "../api/trips.api";
 import { tripError } from "../utils/trip-errors";
 import { TripStatusBadge } from "./trip-status-badge";
 import { AssignmentFields } from "./assignment-fields";
-import { TRIP_STATUSES, type TripListParams } from "../schemas/trip.schema";
+import {
+  TRIP_STATUSES,
+  type TripListParams,
+  type TripSummary,
+} from "../schemas/trip.schema";
+
+interface ExportableTripSummary extends TripSummary {
+  vehicleDisplay?: string;
+  driverDisplay?: string;
+}
 
 export function TripListScreen() {
   const { t, locale } = useTranslation();
-  const { hasPermission } = useAuth();
+  const { activeTenant, hasPermission, hasAnyPermission } = useAuth();
+  const canReadVehicles = hasAnyPermission([...VEHICLE_READ_ANY_PERMISSIONS]);
+  const canReadDrivers = hasPermission(DRIVER_PERMISSIONS.read);
   const query = useTripListQuery();
   const paramsKey = JSON.stringify(query.params);
   const [retry, setRetry] = useState(0);
@@ -74,6 +98,204 @@ export function TripListScreen() {
   const loadError = result?.key === paramsKey ? result.error : null;
   const loading = trips === null && loadError === null;
   const canCreate = hasPermission(TRANSPORT_PERMISSIONS.tripCreate);
+  const canReadTrips = hasPermission(TRANSPORT_PERMISSIONS.tripRead);
+  const [exportOpen, setExportOpen] = useState(false);
+
+  const exportColumns = useMemo<ExportColumn<ExportableTripSummary>[]>(
+    () => [
+      {
+        key: "tripNumber",
+        header: t("transport.columns.trip"),
+        getValue: (row) => row.tripNumber,
+        width: 20,
+      },
+      {
+        key: "warehouseCode",
+        header: t("reports.export.columns.warehouseCode"),
+        getValue: (row) => row.depotSnapshot.code,
+        width: 13,
+      },
+      {
+        key: "warehouseName",
+        header: t("transport.fields.warehouse"),
+        getValue: (row) => row.depotSnapshot.name,
+        width: 22,
+      },
+      {
+        key: "status",
+        header: t("transport.fields.status"),
+        getValue: (row) => t(`transport.status.${row.status}`),
+        width: 15,
+      },
+      {
+        key: "plannedStartAt",
+        header: t("transport.fields.plannedStartAt"),
+        type: "date",
+        getValue: (row) => formatDateTime(row.plannedStartAt, locale),
+        width: 18,
+      },
+      {
+        key: "vehicle",
+        header: t("transport.fields.vehicle"),
+        getValue: (row) =>
+          row.vehicleDisplay ??
+          (row.vehicleId
+            ? t("reports.export.values.assignedVehicleOnly")
+            : t("reports.export.values.unassigned")),
+        width: 18,
+      },
+      {
+        key: "driver",
+        header: t("transport.fields.driver"),
+        getValue: (row) =>
+          row.driverDisplay ??
+          (row.driverId
+            ? t("reports.export.values.assignedDriverOnly")
+            : t("reports.export.values.unassigned")),
+        width: 18,
+      },
+      {
+        key: "totalWeight",
+        header: t("transport.fields.weight"),
+        type: "number",
+        getValue: (row) => Number(row.totalWeight),
+        formatDisplay: (row) => formatDecimal(row.totalWeight, locale),
+        summary: (rows) => sumDecimalValues(rows.map((r) => r.totalWeight)),
+        width: 13,
+      },
+      {
+        key: "totalVolume",
+        header: t("transport.fields.volume"),
+        type: "number",
+        getValue: (row) => Number(row.totalVolume),
+        formatDisplay: (row) => formatDecimal(row.totalVolume, locale),
+        summary: (rows) => sumDecimalValues(rows.map((r) => r.totalVolume)),
+        width: 13,
+      },
+    ],
+    [locale, t]
+  );
+
+  const exportActiveFilters = useMemo<ExportFilterEntry[]>(() => {
+    const entries: ExportFilterEntry[] = [];
+    if (query.search) {
+      entries.push({ label: t("transport.fields.search"), value: query.search });
+    }
+    if (query.status) {
+      entries.push({
+        label: t("transport.fields.status"),
+        value: t(`transport.status.${query.status}`),
+      });
+    }
+    if (query.warehouseId) {
+      const matched = trips?.find((item) => item.warehouseId === query.warehouseId);
+      entries.push({
+        label: t("transport.fields.warehouse"),
+        value: matched
+          ? `[${matched.depotSnapshot.code}] ${matched.depotSnapshot.name}`
+          : t("reports.export.filters.selected"),
+      });
+    }
+    if (query.plannedStartFrom || query.plannedStartTo) {
+      entries.push({
+        label: t("reports.export.filters.dateRange"),
+        value: `${query.plannedStartFrom || "..."} → ${query.plannedStartTo || "..."}`,
+      });
+    }
+    return entries;
+  }, [
+    query.plannedStartFrom,
+    query.plannedStartTo,
+    query.search,
+    query.status,
+    query.warehouseId,
+    t,
+    trips,
+  ]);
+
+  const enrichTripsForExport = useCallback(
+    async (
+      rows: ExportableTripSummary[],
+      signal: AbortSignal
+    ): Promise<ExportableTripSummary[]> => {
+      const tenantId = activeTenant?.id;
+      if (!tenantId || rows.length === 0) return rows;
+
+      const vehicleIds = [
+        ...new Set(rows.map((r) => r.vehicleId).filter((v): v is string => Boolean(v))),
+      ];
+      const driverIds = [
+        ...new Set(rows.map((r) => r.driverId).filter((d): d is string => Boolean(d))),
+      ];
+
+      const vehicleMap = new Map<string, string>();
+      const driverMap = new Map<string, string>();
+
+      await Promise.all([
+        canReadVehicles
+          ? Promise.all(
+              vehicleIds.map(async (id) => {
+                try {
+                  const v = await getCachedVehicleById(id, { tenantId });
+                  if (v) {
+                    vehicleMap.set(id, `[${v.code}] ${v.licensePlate}`);
+                  }
+                } catch {
+                  // Ignore lookup failures
+                }
+              })
+            )
+          : Promise.resolve(),
+        canReadDrivers
+          ? Promise.all(
+              driverIds.map(async (id) => {
+                try {
+                  const d = await getCachedDriverById(id, { tenantId });
+                  if (d) {
+                    driverMap.set(id, `[${d.code}] ${d.displayName}`);
+                  }
+                } catch {
+                  // Ignore lookup failures
+                }
+              })
+            )
+          : Promise.resolve(),
+      ]);
+
+      if (signal.aborted) return rows;
+
+      return rows.map((row) => ({
+        ...row,
+        vehicleDisplay: row.vehicleId
+          ? (vehicleMap.get(row.vehicleId) ??
+            t("reports.export.values.assignedVehicleOnly"))
+          : t("reports.export.values.unassigned"),
+        driverDisplay: row.driverId
+          ? (driverMap.get(row.driverId) ??
+            t("reports.export.values.assignedDriverOnly"))
+          : t("reports.export.values.unassigned"),
+      }));
+    },
+    [activeTenant?.id, canReadDrivers, canReadVehicles, t]
+  );
+
+  const fetchAllTripsForExport = useCallback(
+    (signal: AbortSignal, onProgress: (loaded: number, expected: number) => void) => {
+      const baseParams = JSON.parse(paramsKey) as TripListParams;
+      return fetchAllPages({
+        fetchPage: async (pageNum, size, abortSignal) => {
+          const res = await listTripsApi(
+            { ...baseParams, page: pageNum, pageSize: size },
+            abortSignal
+          );
+          return { items: res.items, total: res.total };
+        },
+        signal,
+        onProgress,
+      });
+    },
+    [paramsKey]
+  );
 
   return (
     <div className="min-w-0 space-y-5">
@@ -84,14 +306,26 @@ export function TripListScreen() {
             {t("transport.list.description")}
           </p>
         </div>
-        {canCreate ? (
-          <Button asChild>
-            <Link href="/transport/new">
-              <Plus aria-hidden="true" className="size-4" />
-              {t("transport.actions.create")}
-            </Link>
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {canReadTrips ? (
+            <Button
+              variant="outline"
+              onClick={() => setExportOpen(true)}
+              disabled={loading || loadError !== null}
+            >
+              <Download aria-hidden="true" className="size-4" />
+              {t("reports.export.button")}
+            </Button>
+          ) : null}
+          {canCreate ? (
+            <Button asChild>
+              <Link href="/transport/new">
+                <Plus aria-hidden="true" className="size-4" />
+                {t("transport.actions.create")}
+              </Link>
+            </Button>
+          ) : null}
+        </div>
       </header>
 
       {query.invalid ? (
@@ -292,6 +526,22 @@ export function TripListScreen() {
             </Button>
           </div>
         </nav>
+      ) : null}
+      {canReadTrips ? (
+        <ExportReportDialog
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          defaultTitle={t("reports.export.titles.transport")}
+          subtitle={t("transport.list.description")}
+          fileNameBase="logix-trips-report"
+          sheetName={t("reports.export.sheets.transport")}
+          columns={exportColumns}
+          currentPageItems={trips ?? []}
+          totalRecords={result?.key === paramsKey ? (result.data?.total ?? 0) : 0}
+          activeFilters={exportActiveFilters}
+          fetchAllFiltered={fetchAllTripsForExport}
+          prepareRows={enrichTripsForExport}
+        />
       ) : null}
     </div>
   );
