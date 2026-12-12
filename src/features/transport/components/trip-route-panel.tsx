@@ -202,7 +202,11 @@ function RouteWorkspace({
     const snapshot = selected.inputSnapshot;
     const coordinates = routeCoordinate(snapshot.depot.latitude, snapshot.depot.longitude);
     if (!coordinates) return null;
-    const points = selected.stops.map((item) => {
+    const stopOrder =
+      selectionChanged && orderedIds
+        ? orderedIds.map((tripStopId) => ({ tripStopId }))
+        : selected.stops;
+    const points = stopOrder.map((item) => {
       const stop = snapshot.stops.find((point) => point.stopId === item.tripStopId);
       if (!stop) return null;
       const position = routeCoordinate(stop.addressSnapshot.latitude, stop.addressSnapshot.longitude);
@@ -215,9 +219,9 @@ function RouteWorkspace({
     return {
       depot: { id: trip.warehouseId, label: snapshot.depot.name, latitude: coordinates[0], longitude: coordinates[1] },
       stops: points.filter((point) => point !== null),
-      geometry: leafletGeometry(selected.metrics?.polyline ?? null),
+      geometry: selectionChanged ? null : leafletGeometry(selected.metrics?.polyline ?? null),
     };
-  }, [selected, trip.warehouseId]);
+  }, [orderedIds, selected, selectionChanged, trip.warehouseId]);
 
   async function loadPreview(override: boolean) {
     if (!selected || editLocked || !canApprove) return;

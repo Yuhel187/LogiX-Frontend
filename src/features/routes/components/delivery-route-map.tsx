@@ -18,6 +18,8 @@ export interface DeliveryRouteMapProps {
   label: string;
 }
 
+const roadGeometryCache = new Map<string, [number, number][]>();
+
 export function DeliveryRouteMap({
   depot,
   stops,
@@ -43,7 +45,7 @@ export function DeliveryRouteMap({
     ];
     const { path: renderedPath, isRoadGeometry } =
       resolveVietnamDomesticPolyline(geometry, points);
-    L.polyline(renderedPath, {
+    const routeLine = L.polyline(renderedPath, {
       color,
       weight: 4,
       ...(isRoadGeometry ? {} : { dashArray: "6, 8" }),
@@ -59,6 +61,54 @@ export function DeliveryRouteMap({
       }).addTo(map).bindPopup(popup);
     });
     map.fitBounds(L.latLngBounds(renderedPath), { padding: [24, 24], maxZoom: 15 });
+
+    const abortController = new AbortController();
+    if (!isRoadGeometry && points.length >= 2) {
+      const cacheKey = points
+        .map(([lat, lng]) => `${lat.toFixed(5)},${lng.toFixed(5)}`)
+        .join(";");
+      const cached = roadGeometryCache.get(cacheKey);
+      if (cached && cached.length >= 2) {
+        routeLine.setLatLngs(cached);
+        routeLine.setStyle({ dashArray: "" });
+        map.fitBounds(L.latLngBounds(cached), { padding: [24, 24], maxZoom: 15 });
+      } else {
+        void fetch("/api/routes/geometry", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ points }),
+          signal: abortController.signal,
+        })
+          .then(async (res) => {
+            if (!res.ok) return null;
+            return (await res.json()) as {
+              path?: [number, number][];
+              isRoadGeometry?: boolean;
+            };
+          })
+          .then((data) => {
+            if (
+              abortController.signal.aborted ||
+              !data?.isRoadGeometry ||
+              !Array.isArray(data.path) ||
+              data.path.length < 2
+            ) {
+              return;
+            }
+            roadGeometryCache.set(cacheKey, data.path);
+            routeLine.setLatLngs(data.path);
+            routeLine.setStyle({ dashArray: "" });
+            map.fitBounds(L.latLngBounds(data.path), {
+              padding: [24, 24],
+              maxZoom: 15,
+            });
+          })
+          .catch(() => {
+            // Keep dashed fallback polyline if OSRM proxy is unreachable.
+          });
+      }
+    }
+
     const theme = new MutationObserver(() => {
       if (!container.current) return;
       const nextColor = getComputedStyle(container.current).getPropertyValue("--primary").trim();
@@ -70,6 +120,7 @@ export function DeliveryRouteMap({
     const resize = new ResizeObserver(() => map.invalidateSize());
     resize.observe(container.current);
     return () => {
+      abortController.abort();
       resize.disconnect();
       theme.disconnect();
       map.remove();
