@@ -3084,5 +3084,115 @@
       "loadFailed": "Unable to load schedules.",
       "actionFailed": "Unable to update schedule status."
     }
+  },
+  "reports": {
+    "export": {
+      "button": "Export Report",
+      "dialogTitle": "Export Report",
+      "dialogDescription": "Configure format, scope, columns, and approval signature block for your report.",
+      "activeFilters": "Active filters",
+      "format": {
+        "label": "Export format",
+        "xlsxTitle": "Excel (.xlsx)",
+        "xlsxDesc": "Formatted spreadsheet with totals row and signature block",
+        "pdfTitle": "Print / Save PDF (A4)",
+        "pdfDesc": "A4 print-ready document with repeating headers and signatures",
+        "csvTitle": "CSV (.csv)",
+        "csvDesc": "Raw UTF-8 data for spreadsheets or downstream systems"
+      },
+      "scope": {
+        "label": "Data scope",
+        "filtered": "All matching filtered records",
+        "filteredHint": "{total} records (up to {max} rows)",
+        "currentPage": "Current page only",
+        "currentPageHint": "{count} currently visible records"
+      },
+      "columns": {
+        "label": "Columns to include",
+        "selectAll": "Select all",
+        "reset": "Reset defaults",
+        "atLeastOne": "Select at least one column to export.",
+        "customerCode": "Customer Code",
+        "warehouseCode": "Warehouse Code",
+        "warehouseName": "Warehouse Name",
+        "productSku": "Product SKU",
+        "productName": "Product Name",
+        "unit": "Unit",
+        "totalQuantity": "Total Qty",
+        "onHand": "On Hand",
+        "reserved": "Reserved",
+        "available": "Available",
+        "threshold": "Low Stock Threshold",
+        "stockStatus": "Stock Status",
+        "updatedAt": "Updated At",
+        "assignmentStatus": "Vehicle / Driver Assignment",
+        "occurredAt": "Timestamp",
+        "sourceService": "Service",
+        "action": "Action",
+        "outcome": "Outcome",
+        "entityType": "Entity Type",
+        "entityId": "Entity ID",
+        "actorType": "Actor Type",
+        "actorId": "Actor",
+        "latencyMs": "Latency (ms)"
+      },
+      "filters": {
+        "search": "Search",
+        "dateRange": "Date range",
+        "selected": "Filtered"
+      },
+      "values": {
+        "lowStock": "Low Stock",
+        "inStock": "In Stock",
+        "assignedBoth": "Vehicle & Driver Assigned",
+        "assignedVehicleOnly": "Vehicle Only",
+        "assignedDriverOnly": "Driver Only",
+        "unassigned": "Unassigned"
+      },
+      "options": {
+        "titleLabel": "Report title",
+        "noteLabel": "Report note (optional)",
+        "notePlaceholder": "e.g., End-of-period reconciliation report...",
+        "signatureLabel": "Include signature & date block",
+        "signatureDesc": "Adds a date line and signing spaces for Prepared by, Reviewed by, and Approved by.",
+        "orientationLabel": "A4 page orientation",
+        "orientationDesc": "Landscape is recommended for wide tables.",
+        "landscape": "Landscape",
+        "portrait": "Portrait"
+      },
+      "actions": {
+        "close": "Close",
+        "cancelExport": "Cancel export",
+        "download": "Download Report",
+        "printPdf": "Print / Save PDF",
+        "exporting": "Generating report...",
+        "fetchingProgress": "Loading {loaded}/{total} rows..."
+      },
+      "toast": {
+        "downloaded": "Exported {count} records to {fileName}.",
+        "printReady": "Prepared A4 PDF print view with {count} records.",
+        "truncated": "Export capped at {exported}/{total} matching records."
+      },
+      "errors": {
+        "noData": "No matching records available to export.",
+        "forbidden": "You do not have permission to export this report.",
+        "failed": "Unable to generate report. Please try again."
+      },
+      "titles": {
+        "orders": "Sales Orders Report",
+        "inventory": "Inventory Balance Report",
+        "transport": "Transport Trips Report",
+        "audit": "System Audit Logs Report"
+      },
+      "subtitles": {
+        "inventory": "Summary of on-hand, reserved, and available stock across warehouses."
+      },
+      "sheets": {
+        "orders": "Orders",
+        "inventory": "Inventory",
+        "transport": "Trips",
+        "audit": "AuditLogs"
+      }
+    }
   }
 }

@@ -21,7 +21,8 @@ import type {
 const INVENTORY_BASE_URL = `${apiBaseUrl}/inventory`;
 
 export async function listBalancesApi(
-  params: BalanceQueryParams = {}
+  params: BalanceQueryParams = {},
+  signal?: AbortSignal
 ): Promise<Paginated<InventoryBalance>> {
   const query = toQueryString({
     warehouseId: params.warehouseId,
@@ -32,6 +33,7 @@ export async function listBalancesApi(
   });
   const response = await authFetch(`${INVENTORY_BASE_URL}/balances${query}`, {
     method: "GET",
+    signal,
   });
   const data = await handleResponse<unknown>(response);
   return paginatedBalancesSchema.parse(data);
