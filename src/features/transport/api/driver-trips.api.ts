@@ -19,6 +19,12 @@ import {
   type DriverTripListQuery,
   type DriverTripPage,
 } from "../schemas/driver.schema";
+import {
+  podUploadSignatureInputSchema,
+  podUploadSignatureSchema,
+  type PodUploadSignature,
+  type PodUploadSignatureInput,
+} from "../schemas/pod.schema";
 
 const BASE_URL = `${apiBaseUrl}/driver/trips`;
 const COMMAND_TIMEOUT_MS = 30_000;
@@ -100,4 +106,19 @@ export function failDriverTripStopApi(
   input: DriverActionCommandInput,
 ) {
   return submitDriverTripAction("fail", tripId, stopId, input);
+}
+
+export async function requestPodUploadSignatureApi(
+  tripId: string,
+  stopId: string,
+  input: PodUploadSignatureInput,
+): Promise<PodUploadSignature> {
+  const body = podUploadSignatureInputSchema.parse(input);
+  const response = await authFetch(
+    `${BASE_URL}/${encodeURIComponent(tripId)}/stops/${encodeURIComponent(stopId)}/pod-upload-signature`,
+    postOptions(body),
+  );
+  return podUploadSignatureSchema.parse(
+    await handleResponse<unknown>(response),
+  );
 }

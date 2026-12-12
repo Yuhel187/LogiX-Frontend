@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Calendar,
+  Camera,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -16,6 +17,7 @@ import {
   Phone,
   RefreshCw,
   ShieldAlert,
+  Trash2,
   Truck,
   User,
   Warehouse,
@@ -60,6 +62,7 @@ import {
   getDriverTripApi,
   listDriverTripsApi,
   previewDriverTripActionApi,
+  requestPodUploadSignatureApi,
 } from "../api/driver-trips.api";
 import { TRANSPORT_PERMISSIONS } from "../constants/transport-permissions";
 import { useMutationIntent } from "../hooks/use-mutation-intent";
@@ -71,12 +74,22 @@ import {
   type DriverTripStop,
   type DriverTripSummary,
 } from "../schemas/driver.schema";
+import {
+  ALLOWED_POD_MIME_TYPES,
+  type PodPhotoInput,
+} from "../schemas/pod.schema";
 import type { MutationScope } from "../utils/mutation-intent";
 import {
   buildMultiStopGoogleMapsLegs,
   buildSingleStopGoogleMapsUrl,
 } from "../utils/google-maps-link";
+import {
+  formatPodFileSize,
+  uploadPodPhotoToCloudinary,
+  validatePodFile,
+} from "../utils/pod-upload";
 import { tripError, tripOutcomeUnknown } from "../utils/trip-errors";
+import { PodPhotoViewer } from "./pod-photo-viewer";
 
 const PAGE_SIZE = 20;
 const savedDriverCommandSchema = z
@@ -895,8 +908,41 @@ function DriverStopCard({
   const [preview, setPreview] = useState<DriverActionPreview | null>(null);
   const [reviewed, setReviewed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uploadingPod, setUploadingPod] = useState(false);
+  const [podFile, setPodFile] = useState<File | null>(null);
+  const [podPreviewUrl, setPodPreviewUrl] = useState<string | null>(null);
+  const [podValidationError, setPodValidationError] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [receiptMessage, setReceiptMessage] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (podPreviewUrl) URL.revokeObjectURL(podPreviewUrl);
+    };
+  }, [podPreviewUrl]);
+
+  const clearPodFile = () => {
+    if (podPreviewUrl) URL.revokeObjectURL(podPreviewUrl);
+    setPodFile(null);
+    setPodPreviewUrl(null);
+    setPodValidationError(null);
+  };
+
+  const handlePodFileChange = (file: File | null) => {
+    clearPodFile();
+    if (!file) return;
+    const validation = validatePodFile(file);
+    if (validation === "UNSUPPORTED_TYPE") {
+      setPodValidationError(t("transport.pod.errors.unsupportedType"));
+      return;
+    }
+    if (validation === "FILE_TOO_LARGE") {
+      setPodValidationError(t("transport.pod.errors.fileTooLarge"));
+      return;
+    }
+    setPodFile(file);
+    setPodPreviewUrl(URL.createObjectURL(file));
+  };
   const intent = useMutationIntent(
     scope ?? { tenantId: "unavailable", userId: "unavailable" },
     `driver-trip:${trip.tripId}:stop:${stop.stopId}`,
@@ -936,7 +982,7 @@ function DriverStopCard({
     }
   };
 
-  const commandPayload = () =>
+  const commandPayload = (podPhoto?: PodPhotoInput) =>
     driverActionCommandInputSchema.omit({ requestId: true }).parse({
       expectedTripVersion: trip.version,
       expectedStopVersion: stop.version,
@@ -948,6 +994,7 @@ function DriverStopCard({
             actingReason: actingReason.trim(),
           }
         : {}),
+      ...(podPhoto ? { podPhoto } : {}),
     });
 
   const submit = async (savedRequest?: {
@@ -961,25 +1008,48 @@ function DriverStopCard({
     try {
       let saved = savedRequest;
       if (!saved) {
-        const payload = commandPayload();
-          const created = intent.begin({ action, command: payload });
+        let uploadedPod: PodPhotoInput | undefined;
+        const createdRequestId = crypto.randomUUID();
+        if (podFile) {
+          setUploadingPod(true);
+          try {
+            const sig = await requestPodUploadSignatureApi(
+              trip.tripId,
+              stop.stopId,
+              {
+                action,
+                requestId: createdRequestId,
+                expectedTripVersion: trip.version,
+                expectedStopVersion: stop.version,
+                mimeType: podFile.type as (typeof ALLOWED_POD_MIME_TYPES)[number],
+                fileSizeBytes: podFile.size,
+              },
+            );
+            uploadedPod = await uploadPodPhotoToCloudinary(podFile, sig);
+          } finally {
+            setUploadingPod(false);
+          }
+        }
+        const payload = commandPayload(uploadedPod);
+        const created = intent.begin({ action, command: payload });
         requestId = created.requestId;
         saved = { requestId: created.requestId, payload: created.payload };
       }
-        const savedCommand = savedDriverCommandSchema.parse(saved.payload);
-        const command = driverActionCommandInputSchema.parse({
-          requestId: saved.requestId,
-          ...savedCommand.command,
-        });
-        const receipt =
-          savedCommand.action === "DELIVER"
-            ? await deliverDriverTripStopApi(
-                trip.tripId,
-                stop.stopId,
+      const savedCommand = savedDriverCommandSchema.parse(saved.payload);
+      const command = driverActionCommandInputSchema.parse({
+        requestId: saved.requestId,
+        ...savedCommand.command,
+      });
+      const receipt =
+        savedCommand.action === "DELIVER"
+          ? await deliverDriverTripStopApi(
+              trip.tripId,
+              stop.stopId,
               command,
             )
           : await failDriverTripStopApi(trip.tripId, stop.stopId, command);
       intent.complete(saved.requestId);
+      clearPodFile();
       setReceiptMessage(
         t("transport.driver.actionCommitted", {
           status: t(`transport.driver.status.${receipt.status}`),
@@ -1005,6 +1075,7 @@ function DriverStopCard({
         setOpen(false);
       }
     } finally {
+      setUploadingPod(false);
       setBusy(false);
     }
   };
@@ -1014,6 +1085,8 @@ function DriverStopCard({
     setReason("");
     setActingReason("");
     setPreview(null);
+    setReviewed(false);
+    clearPodFile();
     setError(null);
     setReceiptMessage("");
     setOpen(true);
@@ -1207,6 +1280,10 @@ function DriverStopCard({
           </div>
         ) : null}
 
+        {stop.podPhoto ? (
+          <PodPhotoViewer photo={stop.podPhoto} label={stopLabel} />
+        ) : null}
+
         {canSubmit && !unknown ? (
           <div className="flex flex-col gap-2.5 pt-2 sm:flex-row">
             <Button
@@ -1239,8 +1316,10 @@ function DriverStopCard({
           setOpen(nextOpen);
           if (!nextOpen) {
             setPreview(null);
+            setReviewed(false);
             setReason("");
             setActingReason("");
+            clearPodFile();
             setError(null);
           }
         }}
@@ -1307,6 +1386,74 @@ function DriverStopCard({
               </div>
             ) : null}
 
+            {/* Optional Proof of Delivery (POD) Photo */}
+            <div className="space-y-2">
+              <Label htmlFor={`driver-pod-photo-${stop.stopId}`}>
+                {t("transport.pod.fieldLabel")}
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                {t("transport.pod.fieldHint")}
+              </p>
+              {podPreviewUrl && podFile ? (
+                <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 p-2.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={podPreviewUrl}
+                      alt={t("transport.pod.photoAlt")}
+                      className="size-14 shrink-0 rounded-md border object-cover"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-foreground">
+                        {podFile.name}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {formatPodFileSize(podFile.size)}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={clearPodFile}
+                    className="shrink-0 gap-1 text-xs text-destructive hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    <span>{t("transport.pod.removePhoto")}</span>
+                  </Button>
+                </div>
+              ) : (
+                <label
+                  htmlFor={`driver-pod-photo-${stop.stopId}`}
+                  className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/20 p-4 text-center transition-colors hover:bg-muted/40"
+                >
+                  <Camera className="size-5 text-muted-foreground" aria-hidden="true" />
+                  <span className="text-xs font-medium text-foreground">
+                    {t("transport.pod.chooseOrCapture")}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {t("transport.pod.formatsHint")}
+                  </span>
+                  <input
+                    id={`driver-pod-photo-${stop.stopId}`}
+                    type="file"
+                    accept={ALLOWED_POD_MIME_TYPES.join(",")}
+                    capture="environment"
+                    disabled={busy}
+                    className="sr-only"
+                    onChange={(event) =>
+                      handlePodFileChange(event.target.files?.[0] ?? null)
+                    }
+                  />
+                </label>
+              )}
+              {podValidationError ? (
+                <p className="text-xs text-destructive">{podValidationError}</p>
+              ) : null}
+            </div>
+
             {reviewed ? (
               <Alert>
                 <AlertTitle>{t("transport.driver.previewTitle")}</AlertTitle>
@@ -1365,7 +1512,11 @@ function DriverStopCard({
                 disabled={busy || (action === "FAIL" && !reason.trim())}
                 onClick={() => submit()}
               >
-                {busy ? t("transport.driver.submitting") : t("transport.driver.confirmAction")}
+                {uploadingPod
+                  ? t("transport.pod.uploading")
+                  : busy
+                    ? t("transport.driver.submitting")
+                    : t("transport.driver.confirmAction")}
               </Button>
             )}
           </DialogFooter>

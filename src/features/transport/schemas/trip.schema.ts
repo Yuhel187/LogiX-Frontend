@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { podPhotoViewSchema } from "./pod.schema";
 
 const uuid = z.uuid();
 const version = z.number().int().positive().safe();
@@ -126,6 +127,7 @@ export const tripStopSchema = z
     updatedAt: timestamp,
     version,
     deletedAt: timestamp.nullable(),
+    podPhoto: podPhotoViewSchema.nullable().optional(),
   })
   .strict()
   .refine(

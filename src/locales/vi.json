@@ -645,6 +645,24 @@
       "navigateStop": "Chỉ đường",
       "openRoute": "Mở lộ trình trên Google Maps",
       "openRouteLeg": "Google Maps chặng {leg} (#{from}–#{to})"
+    },
+    "pod": {
+      "fieldLabel": "Ảnh bằng chứng giao hàng (POD — tùy chọn)",
+      "fieldHint": "Chụp hoặc chọn ảnh hàng hóa / biên nhận để lưu trữ đối soát.",
+      "chooseOrCapture": "Chụp ảnh hoặc chọn từ thiết bị",
+      "formatsHint": "Hỗ trợ JPG, PNG, WEBP — tối đa 5 MB",
+      "removePhoto": "Xóa ảnh",
+      "uploading": "Đang tải ảnh POD...",
+      "attachedTitle": "Ảnh bằng chứng giao hàng (POD)",
+      "viewPhoto": "Xem ảnh POD",
+      "dialogTitle": "Ảnh bằng chứng giao hàng (POD)",
+      "photoAlt": "Ảnh bằng chứng giao hàng",
+      "openOriginal": "Mở ảnh gốc",
+      "close": "Đóng",
+      "errors": {
+        "unsupportedType": "Chỉ hỗ trợ định dạng ảnh JPG, PNG hoặc WEBP.",
+        "fileTooLarge": "Dung lượng ảnh vượt quá giới hạn tối đa 5 MB."
+      }
     }
   },
   "shipments": {
@@ -3083,6 +3101,116 @@
     "errors": {
       "loadFailed": "Không thể tải danh sách lịch.",
       "actionFailed": "Không thể cập nhật trạng thái lịch."
+    }
+  },
+  "reports": {
+    "export": {
+      "button": "Xuất báo cáo",
+      "dialogTitle": "Xuất báo cáo dữ liệu",
+      "dialogDescription": "Tùy chọn định dạng, phạm vi, cột dữ liệu và khung ký xác nhận phù hợp với mục đích sử dụng.",
+      "activeFilters": "Bộ lọc đang áp dụng",
+      "format": {
+        "label": "Định dạng xuất",
+        "xlsxTitle": "Excel (.xlsx)",
+        "xlsxDesc": "Bảng tính định dạng chuẩn, tự động tổng hợp & khung ký",
+        "pdfTitle": "In / Lưu PDF (A4)",
+        "pdfDesc": "Văn bản trình ký khổ A4, lặp tiêu đề trang, sắc nét",
+        "csvTitle": "CSV (.csv)",
+        "csvDesc": "Dữ liệu thô UTF-8, phù hợp phân tích hoặc nhập hệ thống"
+      },
+      "scope": {
+        "label": "Phạm vi dữ liệu",
+        "filtered": "Tất cả dữ liệu khớp bộ lọc",
+        "filteredHint": "{total} bản ghi (tối đa {max} dòng)",
+        "currentPage": "Chỉ trang hiện tại",
+        "currentPageHint": "{count} bản ghi đang hiển thị"
+      },
+      "columns": {
+        "label": "Cột dữ liệu cần xuất",
+        "selectAll": "Chọn tất cả",
+        "reset": "Mặc định",
+        "atLeastOne": "Vui lòng chọn ít nhất một cột để xuất báo cáo.",
+        "customerCode": "Mã khách hàng",
+        "warehouseCode": "Mã kho",
+        "warehouseName": "Tên kho",
+        "productSku": "Mã SKU",
+        "productName": "Tên sản phẩm",
+        "unit": "Đơn vị",
+        "totalQuantity": "Tổng SL",
+        "onHand": "Tồn thực tế",
+        "reserved": "Đang giữ",
+        "available": "Khả dụng",
+        "threshold": "Ngưỡng tối thiểu",
+        "stockStatus": "Trạng thái tồn",
+        "updatedAt": "Cập nhật lúc",
+        "assignmentStatus": "Phân công xe/tài xế",
+        "occurredAt": "Thời gian",
+        "sourceService": "Dịch vụ",
+        "action": "Hành động",
+        "outcome": "Kết quả",
+        "entityType": "Loại đối tượng",
+        "entityId": "Mã đối tượng",
+        "actorType": "Loại tác nhân",
+        "actorId": "Người thực hiện",
+        "latencyMs": "Độ trễ (ms)"
+      },
+      "filters": {
+        "search": "Từ khóa",
+        "dateRange": "Khoảng thời gian",
+        "selected": "Đã lọc"
+      },
+      "values": {
+        "lowStock": "Sắp hết hàng",
+        "inStock": "Đủ hàng",
+        "assignedBoth": "Đã gán xe & tài xế",
+        "assignedVehicleOnly": "Chỉ gán xe",
+        "assignedDriverOnly": "Chỉ gán tài xế",
+        "unassigned": "Chưa gán"
+      },
+      "options": {
+        "titleLabel": "Tiêu đề báo cáo",
+        "noteLabel": "Ghi chú báo cáo (tùy chọn)",
+        "notePlaceholder": "VD: Báo cáo chốt số liệu cuối kỳ phục vụ đối soát...",
+        "signatureLabel": "Bao gồm khung ký tên & ngày tháng",
+        "signatureDesc": "Thêm dòng Ngày ... tháng ... năm ... và khoảng trống ký tên (Người lập biểu, Kiểm tra, Phê duyệt).",
+        "orientationLabel": "Hướng trang in A4",
+        "orientationDesc": "Khuyên dùng khổ ngang cho bảng nhiều cột.",
+        "landscape": "Khổ ngang",
+        "portrait": "Khổ dọc"
+      },
+      "actions": {
+        "close": "Đóng",
+        "cancelExport": "Hủy xuất",
+        "download": "Tải báo cáo",
+        "printPdf": "In / Lưu PDF",
+        "exporting": "Đang xuất báo cáo...",
+        "fetchingProgress": "Đang tải {loaded}/{total} dòng..."
+      },
+      "toast": {
+        "downloaded": "Đã xuất {count} bản ghi ra tệp {fileName}.",
+        "printReady": "Đã chuẩn bị bản in PDF với {count} bản ghi.",
+        "truncated": "Dữ liệu đã được giới hạn {exported}/{total} bản ghi để đảm bảo hiệu năng."
+      },
+      "errors": {
+        "noData": "Không có dữ liệu phù hợp để xuất báo cáo.",
+        "forbidden": "Bạn không có quyền truy cập dữ liệu để xuất báo cáo này.",
+        "failed": "Không thể xuất báo cáo. Vui lòng thử lại."
+      },
+      "titles": {
+        "orders": "Báo cáo danh sách đơn hàng",
+        "inventory": "Báo cáo tồn kho hiện tại",
+        "transport": "Báo cáo chuyến giao vận tải",
+        "audit": "Báo cáo nhật ký kiểm toán hệ thống"
+      },
+      "subtitles": {
+        "inventory": "Tổng hợp số lượng tồn thực tế, đang giữ và khả dụng theo từng kho hàng."
+      },
+      "sheets": {
+        "orders": "DonHang",
+        "inventory": "TonKho",
+        "transport": "ChuyenGiao",
+        "audit": "NhatKyKiemToan"
+      }
     }
   }
 }

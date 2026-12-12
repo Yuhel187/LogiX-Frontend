@@ -2,9 +2,17 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertCircle, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ExportReportDialog } from "@/components/shared/export-report-dialog";
+import { getMembersApi } from "@/features/identity";
 import { isApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import {
+  fetchAllPages,
+  type ExportColumn,
+  type ExportFilterEntry,
+} from "@/lib/export";
 import { useTranslation } from "@/lib/i18n";
 import { listAuditLogsApi } from "../api/audit.api";
 import {
@@ -12,6 +20,7 @@ import {
   AUDIT_DEFAULT_LIMIT,
   AUDIT_DEFAULT_PAGE,
   AUDIT_OUTCOMES,
+  AUDIT_PERMISSIONS,
 } from "../constants/audit-permissions";
 import type {
   AuditActorType,
@@ -77,8 +86,61 @@ function buildSearchParamsFromFilters(
   return params;
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface ExportableAuditLogItem extends AuditLogItem {
+  actorDisplay?: string;
+  entityDisplay?: string;
+}
+
+function pickStringField(
+  obj: Record<string, unknown> | null | undefined,
+  keys: readonly string[]
+): string | null {
+  if (!obj) return null;
+  for (const key of keys) {
+    const val = obj[key];
+    if (typeof val === "string" && val.trim().length > 0 && !UUID_PATTERN.test(val.trim())) {
+      return val.trim();
+    }
+  }
+  return null;
+}
+
+function extractReadableEntityLabel(item: AuditLogItem): string {
+  const sources = [item.afterData, item.beforeData, item.metadata];
+  const codeKeys = [
+    "orderNumber",
+    "tripNumber",
+    "shipmentNumber",
+    "receiptNumber",
+    "sku",
+    "licensePlate",
+    "code",
+  ] as const;
+  const nameKeys = ["displayName", "name", "email", "title"] as const;
+
+  let code: string | null = null;
+  let name: string | null = null;
+  for (const src of sources) {
+    if (!code) code = pickStringField(src, codeKeys);
+    if (!name) name = pickStringField(src, nameKeys);
+  }
+  if (code && name && code !== name) return `[${code}] ${name}`;
+  if (code) return code;
+  if (name) return name;
+  if (item.entityId && !UUID_PATTERN.test(item.entityId)) {
+    return item.entityId;
+  }
+  return "—";
+}
+
 export function AuditExplorerScreen() {
   const { t, locale } = useTranslation();
+  const { activeTenant, user, hasPermission } = useAuth();
+  const canReadAudit = hasPermission(AUDIT_PERMISSIONS.LOG_READ);
+  const canReadMembers = hasPermission("iam:member:read");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -118,6 +180,7 @@ export function AuditExplorerScreen() {
     null,
   );
   const [detailOpen, setDetailOpen] = React.useState(false);
+  const [exportOpen, setExportOpen] = React.useState(false);
 
   const formatTimestamp = React.useCallback(
     (iso: string) => {
@@ -198,6 +261,201 @@ export function AuditExplorerScreen() {
     router.replace(pathname, { scroll: false });
   }, [pathname, router]);
 
+  const exportColumns = React.useMemo<ExportColumn<ExportableAuditLogItem>[]>(
+    () => [
+      {
+        key: "occurredAt",
+        header: t("reports.export.columns.occurredAt"),
+        type: "date",
+        getValue: (row) => formatTimestamp(row.occurredAt),
+        width: 18,
+      },
+      {
+        key: "sourceService",
+        header: t("reports.export.columns.sourceService"),
+        getValue: (row) => row.sourceService,
+        width: 18,
+      },
+      {
+        key: "action",
+        header: t("reports.export.columns.action"),
+        getValue: (row) => row.action,
+        width: 26,
+      },
+      {
+        key: "outcome",
+        header: t("reports.export.columns.outcome"),
+        align: "center",
+        getValue: (row) => row.outcome,
+        width: 11,
+      },
+      {
+        key: "entityType",
+        header: t("reports.export.columns.entityType"),
+        getValue: (row) => row.entityType,
+        width: 16,
+      },
+      {
+        key: "entityDisplay",
+        header: t("reports.export.columns.entityId"),
+        getValue: (row) => row.entityDisplay ?? extractReadableEntityLabel(row),
+        width: 22,
+      },
+      {
+        key: "actorType",
+        header: t("reports.export.columns.actorType"),
+        align: "center",
+        getValue: (row) => row.actorType,
+        width: 11,
+      },
+      {
+        key: "actorDisplay",
+        header: t("reports.export.columns.actorId"),
+        getValue: (row) =>
+          row.actorDisplay ??
+          (row.actorType === "SYSTEM"
+            ? t("audit.common.systemActor")
+            : row.actorType === "AGENT"
+              ? "AI Agent"
+              : t("displayLabels.unavailable")),
+        width: 20,
+      },
+      {
+        key: "correlationId",
+        header: "Correlation ID",
+        defaultSelected: false,
+        getValue: (row) => row.correlationId,
+        width: 24,
+      },
+      {
+        key: "latencyMs",
+        header: t("reports.export.columns.latencyMs"),
+        type: "integer",
+        defaultSelected: false,
+        getValue: (row) => row.latencyMs,
+        width: 12,
+      },
+    ],
+    [formatTimestamp, t]
+  );
+
+  const enrichAuditLogsForExport = React.useCallback(
+    async (
+      rows: ExportableAuditLogItem[],
+      signal: AbortSignal
+    ): Promise<ExportableAuditLogItem[]> => {
+      const actorNames = new Map<string, string>();
+      if (user?.id) {
+        actorNames.set(user.id, user.displayName || user.email);
+      }
+
+      if (canReadMembers && activeTenant?.id) {
+        try {
+          const members = await getMembersApi(activeTenant.id);
+          for (const member of members) {
+            const label = member.displayName || member.email;
+            if (member.userId && label) {
+              actorNames.set(member.userId, label);
+            }
+          }
+        } catch {
+          // Gracefully degrade if member directory is unavailable
+        }
+      }
+
+      if (signal.aborted) return rows;
+
+      return rows.map((row) => {
+        let actorDisplay: string;
+        if (row.actorType === "SYSTEM") {
+          actorDisplay = t("audit.common.systemActor");
+        } else if (row.actorType === "AGENT") {
+          actorDisplay = "AI Agent";
+        } else if (row.actorId && actorNames.has(row.actorId)) {
+          actorDisplay = actorNames.get(row.actorId)!;
+        } else {
+          const fromPayload =
+            pickStringField(row.metadata, ["actorName", "actorEmail", "displayName", "email"]) ||
+            pickStringField(row.afterData, ["actorName", "actorEmail", "email"]);
+          actorDisplay = fromPayload ?? t("displayLabels.unavailable");
+        }
+
+        return {
+          ...row,
+          actorDisplay,
+          entityDisplay: extractReadableEntityLabel(row),
+        };
+      });
+    },
+    [activeTenant, canReadMembers, t, user]
+  );
+
+  const exportActiveFilters = React.useMemo<ExportFilterEntry[]>(() => {
+    const entries: ExportFilterEntry[] = [];
+    if (filters.sourceService) {
+      entries.push({
+        label: t("reports.export.columns.sourceService"),
+        value: filters.sourceService,
+      });
+    }
+    if (filters.action) {
+      entries.push({
+        label: t("reports.export.columns.action"),
+        value: filters.action,
+      });
+    }
+    if (filters.outcome) {
+      entries.push({
+        label: t("reports.export.columns.outcome"),
+        value: filters.outcome,
+      });
+    }
+    if (filters.actorType) {
+      entries.push({
+        label: t("reports.export.columns.actorType"),
+        value: filters.actorType,
+      });
+    }
+    if (filters.entityType) {
+      entries.push({
+        label: t("reports.export.columns.entityType"),
+        value: filters.entityType,
+      });
+    }
+    if (filters.correlationId) {
+      entries.push({
+        label: "Correlation ID",
+        value: filters.correlationId,
+      });
+    }
+    if (filters.from || filters.to) {
+      entries.push({
+        label: t("reports.export.filters.dateRange"),
+        value: `${filters.from || "..."} → ${filters.to || "..."}`,
+      });
+    }
+    return entries;
+  }, [filters, t]);
+
+  const fetchAllAuditLogsForExport = React.useCallback(
+    (
+      signal: AbortSignal,
+      onProgress: (loaded: number, expected: number) => void
+    ) =>
+      fetchAllPages({
+        fetchPage: async (pageNum, size, abortSignal) => {
+          const res = await listAuditLogsApi(
+            { ...filters, page: pageNum, limit: size },
+            abortSignal
+          );
+          return { items: res.items, total: res.meta.total };
+        },
+        signal,
+        onProgress,
+      }),
+    [filters]
+  );
+
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -215,20 +473,35 @@ export function AuditExplorerScreen() {
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setReloadTick((n) => n + 1)}
-          disabled={isLoading}
-          className="gap-1.5 active:scale-[0.99] disabled:opacity-50"
-        >
-          <RefreshCw
-            className={isLoading ? "size-3.5 motion-safe:animate-spin" : "size-3.5"}
-            aria-hidden="true"
-          />
-          <span>{t("audit.actions.refresh")}</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canReadAudit ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setExportOpen(true)}
+              disabled={isLoading || Boolean(errorMessage)}
+              className="gap-1.5"
+            >
+              <Download className="size-3.5" aria-hidden="true" />
+              <span>{t("reports.export.button")}</span>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setReloadTick((n) => n + 1)}
+            disabled={isLoading}
+            className="gap-1.5 active:scale-[0.99] disabled:opacity-50"
+          >
+            <RefreshCw
+              className={isLoading ? "size-3.5 motion-safe:animate-spin" : "size-3.5"}
+              aria-hidden="true"
+            />
+            <span>{t("audit.actions.refresh")}</span>
+          </Button>
+        </div>
       </header>
 
       <AuditFilterBar
@@ -282,6 +555,23 @@ export function AuditExplorerScreen() {
         onFilterByCorrelation={handleFilterByCorrelation}
         formatTimestamp={formatTimestamp}
       />
+
+      {canReadAudit ? (
+        <ExportReportDialog
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          defaultTitle={t("reports.export.titles.audit")}
+          subtitle={t("audit.pageDescription")}
+          fileNameBase="logix-audit-logs-report"
+          sheetName={t("reports.export.sheets.audit")}
+          columns={exportColumns}
+          currentPageItems={items}
+          totalRecords={meta.total}
+          activeFilters={exportActiveFilters}
+          fetchAllFiltered={fetchAllAuditLogsForExport}
+          prepareRows={enrichAuditLogsForExport}
+        />
+      ) : null}
     </div>
   );
 }
