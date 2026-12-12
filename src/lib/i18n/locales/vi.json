@@ -645,6 +645,24 @@
       "navigateStop": "Chỉ đường",
       "openRoute": "Mở lộ trình trên Google Maps",
       "openRouteLeg": "Google Maps chặng {leg} (#{from}–#{to})"
+    },
+    "pod": {
+      "fieldLabel": "Ảnh bằng chứng giao hàng (POD — tùy chọn)",
+      "fieldHint": "Chụp hoặc chọn ảnh hàng hóa / biên nhận để lưu trữ đối soát.",
+      "chooseOrCapture": "Chụp ảnh hoặc chọn từ thiết bị",
+      "formatsHint": "Hỗ trợ JPG, PNG, WEBP — tối đa 5 MB",
+      "removePhoto": "Xóa ảnh",
+      "uploading": "Đang tải ảnh POD...",
+      "attachedTitle": "Ảnh bằng chứng giao hàng (POD)",
+      "viewPhoto": "Xem ảnh POD",
+      "dialogTitle": "Ảnh bằng chứng giao hàng (POD)",
+      "photoAlt": "Ảnh bằng chứng giao hàng",
+      "openOriginal": "Mở ảnh gốc",
+      "close": "Đóng",
+      "errors": {
+        "unsupportedType": "Chỉ hỗ trợ định dạng ảnh JPG, PNG hoặc WEBP.",
+        "fileTooLarge": "Dung lượng ảnh vượt quá giới hạn tối đa 5 MB."
+      }
     }
   },
   "shipments": {

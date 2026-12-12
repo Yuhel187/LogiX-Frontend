@@ -39,6 +39,7 @@ import {
 } from "../schemas/trip.schema";
 import type { MutationScope } from "../utils/mutation-intent";
 import { tripError, tripOutcomeUnknown } from "../utils/trip-errors";
+import { PodPhotoViewer } from "./pod-photo-viewer";
 
 type OperationKind = "add" | "remove";
 
@@ -467,6 +468,15 @@ export function TripManifestPanel({
                         {stop?.plannedSequence ? `#${stop.plannedSequence}` : "—"}
                       </span>
                     )}
+                    {stop?.podPhoto ? (
+                      <div className="mt-1.5">
+                        <PodPhotoViewer
+                          photo={stop.podPhoto}
+                          label={stop.addressSnapshot.recipientName ?? undefined}
+                          compact
+                        />
+                      </div>
+                    ) : null}
                   </TableCell>
                 </TableRow>
               );
