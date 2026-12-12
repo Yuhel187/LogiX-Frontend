@@ -645,6 +645,24 @@
       "navigateStop": "Navigate",
       "openRoute": "Open route in Google Maps",
       "openRouteLeg": "Google Maps leg {leg} (#{from}–#{to})"
+    },
+    "pod": {
+      "fieldLabel": "Proof of Delivery photo (optional)",
+      "fieldHint": "Capture or upload a photo of the delivered goods or signed receipt.",
+      "chooseOrCapture": "Take photo or choose from device",
+      "formatsHint": "Supports JPG, PNG, WEBP — max 5 MB",
+      "removePhoto": "Remove",
+      "uploading": "Uploading POD photo...",
+      "attachedTitle": "Proof of Delivery (POD)",
+      "viewPhoto": "View POD",
+      "dialogTitle": "Proof of Delivery Photo",
+      "photoAlt": "Proof of delivery photo",
+      "openOriginal": "Open original",
+      "close": "Close",
+      "errors": {
+        "unsupportedType": "Only JPG, PNG, or WEBP images are supported.",
+        "fileTooLarge": "Image exceeds the 5 MB maximum size limit."
+      }
     }
   },
   "shipments": {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { podPhotoInputSchema, podPhotoViewSchema } from "./pod.schema";
 
 const uuid = z.uuid();
 const version = z.number().int().positive().safe();
@@ -66,6 +67,7 @@ export const driverTripStopSchema = z
     isNext: z.boolean(),
     latitude: z.string().nullable().optional(),
     longitude: z.string().nullable().optional(),
+    podPhoto: podPhotoViewSchema.nullable().optional(),
     contact: driverTripContactSchema,
   })
   .strict();
@@ -127,6 +129,7 @@ export const driverActionCommandInputSchema = z
     previewToken: z.string().min(1).max(4096).optional(),
     actingReason: reason.optional(),
     reason: reason.optional(),
+    podPhoto: podPhotoInputSchema.optional(),
   })
   .strict();
 
@@ -147,6 +150,7 @@ export const driverActionReceiptSchema = z
     occurredAt: timestamp,
     tripVersion: version,
     stopVersion: version,
+    podPhoto: podPhotoViewSchema.nullable().optional(),
   })
   .strict();
 
