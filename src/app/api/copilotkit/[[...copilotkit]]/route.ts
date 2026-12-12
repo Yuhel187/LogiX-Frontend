@@ -5,7 +5,7 @@ import {
 } from "@copilotkit/runtime/v2";
 import type { AgentsConfig } from "@copilotkit/runtime/v2";
 import { getAguiBaseUrl } from "@/lib/agui-server";
-import { sqliteRunner } from "@/lib/sqlite-runner";
+import { createLogixAgentRunner } from "@/lib/sqlite-runner";
 
 process.env.COPILOTKIT_TELEMETRY_DISABLED = "true";
 process.env.DO_NOT_TRACK = "1";
@@ -88,7 +88,11 @@ function handleCopilotKitRequest(request: Request) {
 
   const runtime = new CopilotRuntime({
     agents,
-    runner: sqliteRunner,
+    runner: createLogixAgentRunner({
+      aguiBaseUrl: AGUI_BASE_URL,
+      authorization,
+      sessionId,
+    }),
     ɵtelemetry: {
       capture: async () => {},
     },
