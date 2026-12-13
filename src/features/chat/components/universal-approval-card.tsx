@@ -59,7 +59,6 @@ export function UniversalApprovalCard({
       decision: "REJECT",
       approval_id,
     });
-    onCancel?.();
   };
 
   const renderIcon = () => {
