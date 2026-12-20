@@ -219,12 +219,8 @@ export function UnifiedMembersView({ tenantId }: UnifiedMembersViewProps) {
   const handleResendInvitation = async (inv: InvitationItem) => {
     setActionLoadingId(inv.id);
     try {
-      const res = await resendInvitationApi(inv.id, tenantId);
+      await resendInvitationApi(inv.id, tenantId);
       toast.success(t("tenant.resendInviteSuccess", { email: inv.email }));
-      if (res.inviteLink) {
-        await navigator.clipboard.writeText(res.inviteLink);
-        toast.info(t("tenant.copyNewInviteLinkSuccess"));
-      }
       await loadData();
     } catch (err: unknown) {
       const msg = formatIdentityError(err, t, "tenant.resendInviteError");

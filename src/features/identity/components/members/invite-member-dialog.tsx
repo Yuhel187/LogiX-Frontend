@@ -238,7 +238,7 @@ export function InviteMemberDialog({
             </div>
 
             <DialogFooter className="pt-2">
-              <Button onClick={() => onOpenChange(false)} className="w-full">
+              <Button onClick={() => handleDialogChange(false)} className="w-full">
                 {t("common.close")}
               </Button>
             </DialogFooter>
@@ -376,7 +376,7 @@ export function InviteMemberDialog({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => handleDialogChange(false)}
                 disabled={isSubmitting}
               >
                 {t("common.cancel")}

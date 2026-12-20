@@ -103,9 +103,6 @@ export function TenantSwitcher({
             </TooltipTrigger>
             <TooltipContent side="right">
               <p className="font-semibold">{activeName}</p>
-              <p className="text-[10px] text-muted-foreground">
-                {t("tenant.freePlan")}
-              </p>
             </TooltipContent>
           </Tooltip>
         ) : (
@@ -121,9 +118,6 @@ export function TenantSwitcher({
               <div className="flex flex-col min-w-0 flex-1 justify-center">
                 <span className="text-sm font-semibold tracking-tight text-foreground truncate leading-tight">
                   {activeName}
-                </span>
-                <span className="text-[11px] font-semibold text-muted-foreground tracking-wider uppercase leading-tight mt-0.5">
-                  {t("tenant.freePlan")}
                 </span>
               </div>
               <ChevronDown className="size-4 text-muted-foreground/80 group-hover:text-foreground shrink-0 transition-transform duration-200" />
