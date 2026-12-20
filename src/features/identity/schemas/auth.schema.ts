@@ -246,7 +246,7 @@ export const orgMemberSchema = z.object({
   displayName: z.string(),
   avatarUrl: z.string().nullable().optional(),
   phoneNumber: z.string().nullable().optional(),
-  role: z.enum(["OWNER", "ADMIN", "MEMBER"]),
+  role: z.string().min(1),
   isDefault: z.boolean().optional(),
   joinedAt: z.string().optional(),
 });

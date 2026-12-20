@@ -168,16 +168,12 @@ export function InvitationListView({ tenantId }: InvitationListViewProps) {
     }
   };
 
-  // Gửi lại lời mời
+  // Gửi lại lời mời (chỉ gửi lại email, không tự động sao chép link vào clipboard)
   const handleResend = async (id: string, email: string) => {
     setActionLoadingId(id);
     try {
-      const res = await resendInvitationApi(id, effectiveTenantId);
+      await resendInvitationApi(id, effectiveTenantId);
       toast.success(t("iam.invitations.resendSuccess", { email }));
-      if (res.inviteLink) {
-        await navigator.clipboard.writeText(res.inviteLink);
-        toast.info(t("iam.invitations.copied"));
-      }
       void loadInvitations();
     } catch (err: unknown) {
       const msg = formatIdentityError(err, t, "tenant.resendInviteError");
@@ -290,11 +286,10 @@ export function InvitationListView({ tenantId }: InvitationListViewProps) {
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                  statusFilter === st
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${statusFilter === st
                     ? "bg-background text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
-                }`}
+                  }`}
               >
                 {st === "ALL"
                   ? t("common.all")
