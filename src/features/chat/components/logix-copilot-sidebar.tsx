@@ -2,20 +2,27 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { AlertTriangle, History, Maximize2, Minimize2, Plus, X } from "lucide-react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  History,
+  Maximize2,
+  Minimize2,
+  Plus,
+  SquareArrowOutUpRight,
+  X,
+} from "lucide-react";
 import {
   CopilotSidebar,
   useAgent,
   useCopilotKit,
   useDefaultRenderTool,
-  useInterrupt,
 } from "@copilotkit/react-core/v2";
 import { CHAT_CORE_ERROR_CODES } from "@/features/chat/lib/chat-errors";
 import { ChatHistoryDrawer } from "./chat-history-drawer";
+import { ChatInterruptHandler } from "./chat-interrupt-handler";
 import { useChatRuntimeError } from "./copilot-chat-provider";
-import { UniversalApprovalCard } from "./universal-approval-card";
 import { useChatThreads } from "@/features/chat/hooks/use-chat-threads";
-import { normalizeApprovalData } from "@/features/chat/lib/parse-approval-data";
 import {
   createNewThreadId,
   getInitialThreadId,
@@ -23,6 +30,7 @@ import {
   syncThreadScope,
 } from "@/features/chat/lib/session";
 import { useAuth } from "@/lib/auth";
+import { CHAT_ROUTE } from "@/lib/config/routes";
 import { useTranslation } from "@/lib/i18n";
 
 const DEFAULT_SIDEBAR_WIDTH = 400;
@@ -113,19 +121,6 @@ function LogixCopilotSidebarContent({
     showToolResults ? undefined : HIDE_TOOL_RESULTS_CONFIG
   );
 
-  useInterrupt({
-    render: ({ event, interrupt, resolve, cancel }) => {
-      const data = normalizeApprovalData(interrupt, event);
-      return (
-        <UniversalApprovalCard
-          data={data}
-          onResolve={(decision) => resolve(decision, interrupt?.id)}
-          onCancel={() => cancel(interrupt?.id)}
-        />
-      );
-    },
-  });
-
   const fetchThreadsRef = React.useRef(fetchThreads);
   React.useEffect(() => {
     fetchThreadsRef.current = fetchThreads;
@@ -202,6 +197,15 @@ function LogixCopilotSidebarContent({
 
             {/* Header Actions */}
             <div className="flex items-center gap-1.5">
+              <Link
+                href={`${CHAT_ROUTE}?threadId=${encodeURIComponent(threadId)}`}
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+                title={t("chat.openFullPage")}
+                aria-label={t("chat.openFullPage")}
+              >
+                <SquareArrowOutUpRight className="h-[17px] w-[17px] stroke-[2]" />
+              </Link>
+
               <button
                 type="button"
                 onClick={handleOpenHistory}
@@ -270,6 +274,7 @@ function LogixCopilotSidebarContent({
       latestError,
       setIsExpanded,
       t,
+      threadId,
     ]
   );
 
@@ -287,6 +292,10 @@ function LogixCopilotSidebarContent({
 
   return (
     <>
+      <ChatInterruptHandler
+        key={`interrupt:${threadId}:${chatResetVersion}`}
+        agentId={agentId}
+      />
       <CopilotSidebar
         agentId={agentId}
         threadId={threadId}

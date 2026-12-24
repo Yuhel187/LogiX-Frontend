@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { LoginScreen } from "@/features/identity";
 
 export const metadata = {
@@ -6,5 +7,9 @@ export const metadata = {
 };
 
 export default function LoginPage() {
-  return <LoginScreen />;
+  return (
+    <Suspense fallback={null}>
+      <LoginScreen />
+    </Suspense>
+  );
 }

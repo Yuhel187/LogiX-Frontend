@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Bell,
+  Bot,
   Boxes,
   CalendarClock,
   ClipboardList,
@@ -39,6 +40,7 @@ import { useAuth } from "@/lib/auth";
 import { TenantSwitcher } from "@/components/shared/tenant-switcher";
 import {
   BROADCASTS_ROUTE,
+  CHAT_ROUTE,
   NOTIFICATIONS_ROUTE,
   SCHEDULES_ROUTE,
   WORKSPACE_HOME_ROUTE,
@@ -116,6 +118,11 @@ export function AppSidebar() {
             title: t("nav.overview"),
             href: WORKSPACE_HOME_ROUTE,
             icon: LayoutDashboard,
+          },
+          {
+            title: t("chat.fullPageNavTitle"),
+            href: CHAT_ROUTE,
+            icon: Bot,
           },
           {
             title: t("chat.management.navTitle"),

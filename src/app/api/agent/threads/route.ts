@@ -1,6 +1,15 @@
-import { buildAgentForwardHeaders, getAguiBaseUrl } from "@/lib/agui-server";
+import {
+  buildAgentForwardHeaders,
+  buildUnauthorizedResponse,
+  getAguiBaseUrl,
+  getBearerAuthorization,
+} from "@/lib/agui-server";
 
 export async function GET(request: Request) {
+  if (!getBearerAuthorization(request)) {
+    return buildUnauthorizedResponse();
+  }
+
   try {
     const incomingUrl = new URL(request.url);
     const targetUrl = new URL(`${getAguiBaseUrl()}/threads`);

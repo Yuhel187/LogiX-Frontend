@@ -4,7 +4,11 @@ import {
   createCopilotRuntimeHandler,
 } from "@copilotkit/runtime/v2";
 import type { AgentsConfig } from "@copilotkit/runtime/v2";
-import { getAguiBaseUrl } from "@/lib/agui-server";
+import {
+  buildUnauthorizedResponse,
+  getAguiBaseUrl,
+  getBearerAuthorization,
+} from "@/lib/agui-server";
 import { createLogixAgentRunner } from "@/lib/sqlite-runner";
 
 process.env.COPILOTKIT_TELEMETRY_DISABLED = "true";
@@ -70,11 +74,16 @@ function normalizeCopilotKitRequest(request: Request) {
 }
 
 function handleCopilotKitRequest(request: Request) {
+  const authorization =
+    request.method === "OPTIONS" ? null : getBearerAuthorization(request);
+  if (request.method !== "OPTIONS" && !authorization) {
+    return buildUnauthorizedResponse();
+  }
+
   const url = new URL(request.url);
   const sessionId =
     request.headers.get("x-logix-chat-session-id") ??
     url.searchParams.get("sessionId");
-  const authorization = request.headers.get("authorization");
 
   const agents = {
     default: createLogixAgent("default", sessionId, authorization),

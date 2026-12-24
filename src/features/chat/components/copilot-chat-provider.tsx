@@ -4,11 +4,42 @@ import * as React from "react";
 import { CopilotKit } from "@copilotkit/react-core/v2";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
-import { getOrCreateSessionId } from "@/features/chat/lib/session";
+import {
+  clearSessionAndThread,
+  getOrCreateSessionId,
+} from "@/features/chat/lib/session";
 import {
   formatChatRunError,
   type CopilotErrorEventPayload,
 } from "@/features/chat/lib/chat-errors";
+
+function isUnauthorizedError(event: CopilotErrorEventPayload): boolean {
+  const ctx = event.context;
+  const statusFromCtx = ctx?.status ?? ctx?.statusCode;
+  if (statusFromCtx === 401) return true;
+
+  const runtimeCode =
+    typeof ctx?.runtimeErrorCode === "string"
+      ? ctx.runtimeErrorCode.toUpperCase()
+      : undefined;
+  if (runtimeCode === "UNAUTHORIZED") return true;
+
+  const errWithStatus = event.error as
+    | { status?: unknown; statusCode?: unknown; code?: unknown }
+    | undefined;
+  if (errWithStatus?.status === 401 || errWithStatus?.statusCode === 401) {
+    return true;
+  }
+  if (
+    typeof errWithStatus?.code === "string" &&
+    errWithStatus.code.toUpperCase() === "UNAUTHORIZED"
+  ) {
+    return true;
+  }
+
+  const msg = event.error instanceof Error ? event.error.message : "";
+  return /\b401\b/.test(msg);
+}
 
 export interface ChatRuntimeErrorState {
   id: number;
@@ -45,11 +76,12 @@ const isServerSnapshot = () => false;
 const noopSubscribe = () => () => {};
 
 export function CopilotChatProvider({ children }: CopilotChatProviderProps) {
-  const { accessToken, isLoading } = useAuth();
+  const { accessToken, isLoading, refreshSession } = useAuth();
   const { t } = useTranslation();
   const [latestError, setLatestError] =
     React.useState<ChatRuntimeErrorState | null>(null);
   const errorSeqRef = React.useRef(0);
+  const recovering401Ref = React.useRef(false);
 
   const isClient = React.useSyncExternalStore(
     noopSubscribe,
@@ -69,12 +101,25 @@ export function CopilotChatProvider({ children }: CopilotChatProviderProps) {
 
   const reportError = React.useCallback(
     (event: CopilotErrorEventPayload) => {
+      if (isUnauthorizedError(event) && !recovering401Ref.current) {
+        recovering401Ref.current = true;
+        void refreshSession()
+          .catch(() => {
+            clearSessionAndThread();
+          })
+          .finally(() => {
+            window.setTimeout(() => {
+              recovering401Ref.current = false;
+            }, 2_000);
+          });
+      }
+
       const formatted = formatChatRunError(event, t);
       if (!formatted) return;
       errorSeqRef.current += 1;
       setLatestError({ id: errorSeqRef.current, message: formatted });
     },
-    [t]
+    [refreshSession, t]
   );
 
   const clearError = React.useCallback(() => {

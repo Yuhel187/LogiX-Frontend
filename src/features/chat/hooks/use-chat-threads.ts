@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { getOrCreateSessionId } from "@/features/chat/lib/session";
+import {
+  clearSessionAndThread,
+  getOrCreateSessionId,
+} from "@/features/chat/lib/session";
 
 export interface ChatThread {
   threadId: string;
@@ -15,10 +18,32 @@ export function useChatThreads() {
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { accessToken, isAuthenticated, isLoading: authLoading, activeTenant, user } =
-    useAuth();
+  const {
+    accessToken,
+    isAuthenticated,
+    isLoading: authLoading,
+    activeTenant,
+    user,
+    refreshSession,
+  } = useAuth();
+  const isRefreshingRef = useRef(false);
 
-  const fetchThreads = useCallback(async () => {
+  const recoverUnauthorized = useCallback(async (): Promise<boolean> => {
+    if (isRefreshingRef.current) return false;
+    isRefreshingRef.current = true;
+    try {
+      await refreshSession();
+      return true;
+    } catch {
+      clearSessionAndThread();
+      setThreads([]);
+      return false;
+    } finally {
+      isRefreshingRef.current = false;
+    }
+  }, [refreshSession]);
+
+  const fetchThreads = useCallback(async (allowRetry = true) => {
     if (authLoading || !isAuthenticated || !accessToken) return;
     setIsLoading(true);
     setError(null);
@@ -31,6 +56,15 @@ export function useChatThreads() {
         },
         cache: "no-store",
       });
+      if (res.status === 401) {
+        if (allowRetry) {
+          await recoverUnauthorized();
+        } else {
+          clearSessionAndThread();
+          setThreads([]);
+        }
+        return;
+      }
       if (!res.ok) {
         throw new Error(`Failed to fetch threads: ${res.statusText}`);
       }
@@ -42,7 +76,7 @@ export function useChatThreads() {
     } finally {
       setIsLoading(false);
     }
-  }, [accessToken, authLoading, isAuthenticated]);
+  }, [accessToken, authLoading, isAuthenticated, recoverUnauthorized]);
 
   const deleteThread = useCallback(
     async (threadId: string) => {
@@ -63,6 +97,12 @@ export function useChatThreads() {
           }
         );
 
+        if (res.status === 401) {
+          setThreads(previous);
+          await recoverUnauthorized();
+          return false;
+        }
+
         if (!res.ok) {
           throw new Error("Failed to delete thread");
         }
@@ -73,7 +113,7 @@ export function useChatThreads() {
         return false;
       }
     },
-    [accessToken, threads]
+    [accessToken, recoverUnauthorized, threads]
   );
 
   useEffect(() => {

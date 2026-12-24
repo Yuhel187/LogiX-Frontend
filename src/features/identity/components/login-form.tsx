@@ -14,9 +14,13 @@ import { formatAuthError } from "../utils/error-formatter";
 
 interface LoginFormProps {
   onSubmitSuccess?: () => void;
+  redirectTo?: string;
 }
 
-export function LoginForm({ onSubmitSuccess }: LoginFormProps) {
+export function LoginForm({
+  onSubmitSuccess,
+  redirectTo = WORKSPACE_HOME_ROUTE,
+}: LoginFormProps) {
   const router = useRouter();
   const { login } = useAuth();
   const { t } = useTranslation();
@@ -33,7 +37,7 @@ export function LoginForm({ onSubmitSuccess }: LoginFormProps) {
       if (onSubmitSuccess) {
         onSubmitSuccess();
       } else {
-        router.push(WORKSPACE_HOME_ROUTE);
+        router.replace(redirectTo);
       }
     } catch (err: unknown) {
       setErrorMessage(formatAuthError(err, t, "auth.loginErrorDefault"));

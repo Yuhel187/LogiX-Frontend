@@ -1,10 +1,19 @@
-import { buildAgentForwardHeaders, getAguiBaseUrl } from "@/lib/agui-server";
+import {
+  buildAgentForwardHeaders,
+  buildUnauthorizedResponse,
+  getAguiBaseUrl,
+  getBearerAuthorization,
+} from "@/lib/agui-server";
 import { deleteThreadFromSqlite } from "@/lib/sqlite-runner";
 
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ threadId: string }> }
 ) {
+  if (!getBearerAuthorization(request)) {
+    return buildUnauthorizedResponse();
+  }
+
   const { threadId } = await params;
 
   try {

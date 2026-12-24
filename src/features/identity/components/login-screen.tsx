@@ -1,21 +1,26 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
-import { WORKSPACE_HOME_ROUTE } from "@/lib/config/routes";
+import { getSafeRedirectPath, WORKSPACE_HOME_ROUTE } from "@/lib/config/routes";
 import { BrandingPanel } from "./branding-panel";
 import { LoginForm } from "./login-form";
 
 export function LoginScreen() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isAuthenticated, isLoading } = useAuth();
+  const redirectTo = getSafeRedirectPath(
+    searchParams.get("redirect"),
+    WORKSPACE_HOME_ROUTE,
+  );
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      router.replace(WORKSPACE_HOME_ROUTE);
+      router.replace(redirectTo);
     }
-  }, [isLoading, isAuthenticated, router]);
+  }, [isLoading, isAuthenticated, redirectTo, router]);
 
   if (isAuthenticated) {
     return (
@@ -30,7 +35,7 @@ export function LoginScreen() {
   return (
     <main className="grid grid-cols-1 lg:grid-cols-2 min-h-screen w-full bg-background text-foreground overflow-x-hidden">
       <BrandingPanel />
-      <LoginForm />
+      <LoginForm redirectTo={redirectTo} />
     </main>
   );
 }

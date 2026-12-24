@@ -69,15 +69,84 @@ export function deleteThreadFromSqlite(threadId: string): void {
   }
 }
 
+function isInterruptOutcome(outcome: unknown): boolean {
+  if (outcome === "interrupt") return true;
+  if (typeof outcome === "object" && outcome !== null) {
+    const obj = outcome as { type?: unknown; interrupts?: unknown };
+    return obj.type === "interrupt" || Array.isArray(obj.interrupts);
+  }
+  return false;
+}
+
 export function isInterruptEvent(event: BaseEvent): boolean {
   if (event.type === EventType.CUSTOM) {
     return (event as BaseEvent & { name?: unknown }).name === "on_interrupt";
   }
   if (event.type === EventType.RUN_FINISHED) {
     const rf = event as BaseEvent & { outcome?: unknown; interrupts?: unknown };
-    return rf.outcome === "interrupt" || Array.isArray(rf.interrupts);
+    return isInterruptOutcome(rf.outcome) || Array.isArray(rf.interrupts);
   }
   return false;
+}
+
+function parseTimestampMs(raw: unknown): number | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function isTerminalInterruptExpired(
+  events: readonly BaseEvent[],
+  nowMs: number = Date.now(),
+): boolean {
+  const expirations: number[] = [];
+
+  for (const event of events) {
+    if (event.type === EventType.RUN_FINISHED) {
+      const rf = event as BaseEvent & {
+        outcome?: { interrupts?: Array<{ expiresAt?: unknown; expires_at?: unknown }> } | string;
+        interrupts?: Array<{ expiresAt?: unknown; expires_at?: unknown }>;
+      };
+      const outcomeInterrupts =
+        typeof rf.outcome === "object" &&
+        rf.outcome !== null &&
+        Array.isArray(rf.outcome.interrupts)
+          ? rf.outcome.interrupts
+          : [];
+      const topInterrupts = Array.isArray(rf.interrupts) ? rf.interrupts : [];
+      for (const item of [...outcomeInterrupts, ...topInterrupts]) {
+        const ts =
+          parseTimestampMs(item?.expiresAt) ?? parseTimestampMs(item?.expires_at);
+        if (ts !== null) expirations.push(ts);
+      }
+    } else if (
+      event.type === EventType.CUSTOM &&
+      (event as BaseEvent & { name?: unknown }).name === "on_interrupt"
+    ) {
+      const rawVal = (event as BaseEvent & { value?: unknown }).value;
+      let parsedVal: Record<string, unknown> | null = null;
+      if (typeof rawVal === "string") {
+        try {
+          const decoded: unknown = JSON.parse(rawVal);
+          if (typeof decoded === "object" && decoded !== null) {
+            parsedVal = decoded as Record<string, unknown>;
+          }
+        } catch {
+          // Ignore malformed JSON values
+        }
+      } else if (typeof rawVal === "object" && rawVal !== null) {
+        parsedVal = rawVal as Record<string, unknown>;
+      }
+      if (parsedVal) {
+        const ts =
+          parseTimestampMs(parsedVal.expires_at) ??
+          parseTimestampMs(parsedVal.expiresAt);
+        if (ts !== null) expirations.push(ts);
+      }
+    }
+  }
+
+  return expirations.length > 0 && expirations.every((ts) => ts <= nowMs);
 }
 
 /**
@@ -126,15 +195,34 @@ export function sanitizeHistoricEvents(
       };
       if (
         !allowInterruptHere &&
-        (rf.outcome === "interrupt" || rf.interrupts !== undefined)
+        (isInterruptOutcome(rf.outcome) || rf.interrupts !== undefined)
       ) {
         const cleaned = { ...rf };
-        if (cleaned.outcome === "interrupt") {
-          cleaned.outcome = "success";
-        }
+        delete cleaned.outcome;
         delete cleaned.interrupts;
         sanitized.push(cleaned);
         continue;
+      }
+    }
+
+    if (event.type === EventType.STATE_SNAPSHOT && !allowInterruptHere) {
+      const snapEvent = event as BaseEvent & { snapshot?: unknown };
+      if (
+        typeof snapEvent.snapshot === "object" &&
+        snapEvent.snapshot !== null &&
+        !Array.isArray(snapEvent.snapshot)
+      ) {
+        const snapshot = snapEvent.snapshot as Record<string, unknown>;
+        if ("pending_approval" in snapshot || "pending_decision" in snapshot) {
+          const cleanedSnapshot = { ...snapshot };
+          delete cleanedSnapshot.pending_approval;
+          delete cleanedSnapshot.pending_decision;
+          sanitized.push({
+            ...snapEvent,
+            snapshot: cleanedSnapshot,
+          } as BaseEvent);
+          continue;
+        }
       }
     }
 
@@ -174,8 +262,7 @@ export function buildHydratedMessagesEvents(
       type: EventType.RUN_FINISHED,
       threadId,
       runId,
-      outcome: "success",
-    } as unknown as BaseEvent,
+    } as BaseEvent,
   ];
 }
 
@@ -388,6 +475,8 @@ export class LogixAgentRunner extends AgentRunner {
           run.events.some(isInterruptEvent)
         );
         let allowTerminalInterrupt = false;
+        const lastRunEvents = runs[runs.length - 1]?.events ?? [];
+        const terminalExpired = isTerminalInterruptExpired(lastRunEvents);
         if (hasAnyHistoricInterrupt) {
           if (hasAuth) {
             const pending = await fetchPendingInterrupt(
@@ -397,13 +486,14 @@ export class LogixAgentRunner extends AgentRunner {
             );
             if (unsubscribed) return;
             if (pending !== null) {
-              allowTerminalInterrupt = pending.hasPendingInterrupt === true;
+              allowTerminalInterrupt =
+                pending.hasPendingInterrupt === true && !terminalExpired;
             } else {
-              // Transient backend check failure: allow only if last run itself ended with interrupt & no error.
-              const lastRunEvents = runs[runs.length - 1]?.events ?? [];
+              // Transient backend check failure: allow only if last run itself ended with non-expired interrupt & no error.
               allowTerminalInterrupt =
                 lastRunEvents.some(isInterruptEvent) &&
-                !lastRunEvents.some((ev) => ev.type === EventType.RUN_ERROR);
+                !lastRunEvents.some((ev) => ev.type === EventType.RUN_ERROR) &&
+                !terminalExpired;
             }
           }
         }
