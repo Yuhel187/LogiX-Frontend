@@ -26,8 +26,10 @@ import {
   useAgent,
   useCopilotKit,
   useDefaultRenderTool,
+  useRenderTool,
 } from "@copilotkit/react-core/v2";
 import { useTheme } from "next-themes";
+import { z } from "zod";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +48,8 @@ import { LOGIN_ROUTE, WORKSPACE_HOME_ROUTE } from "@/lib/config/routes";
 import { useTranslation } from "@/lib/i18n";
 import { CHAT_CORE_ERROR_CODES } from "@/features/chat/lib/chat-errors";
 import { useChatThreads } from "@/features/chat/hooks/use-chat-threads";
+import { useChatInputRegistration } from "@/features/chat/contexts/chat-actions-context";
+import { filterVisibleChatMessages } from "@/features/chat/lib/visible-messages";
 import {
   clearSessionAndThread,
   createNewThreadId,
@@ -59,6 +63,7 @@ import { useChatRuntimeError } from "./copilot-chat-provider";
 
 const DEFAULT_AGENT_ID = "default";
 const HIDE_TOOL_RESULTS_CONFIG = { render: () => <></> };
+const RENDER_A2UI_PARAMS_SCHEMA = z.object({}).passthrough();
 
 function updateUrlThreadId(id: string) {
   if (typeof window === "undefined") return;
@@ -106,6 +111,9 @@ function LogixFullPageChatContent({
 
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(true);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = React.useState(false);
+  const chatContainerRef = React.useRef<HTMLDivElement>(null);
+
+  useChatInputRegistration(chatContainerRef);
 
   // Clear previous error banner whenever switching threads or resetting chat.
   React.useEffect(() => {
@@ -149,6 +157,13 @@ function LogixFullPageChatContent({
     showToolResults ? undefined : HIDE_TOOL_RESULTS_CONFIG,
   );
 
+  // The A2UI middleware renders the visual surface from render_a2ui; hide the raw tool card.
+  useRenderTool({
+    name: "render_a2ui",
+    parameters: RENDER_A2UI_PARAMS_SCHEMA,
+    render: () => <></>,
+  });
+
   const handleToggleSidebar = () => {
     setIsSidebarOpen((prev) => {
       const next = !prev;
@@ -187,6 +202,20 @@ function LogixFullPageChatContent({
       chatInputPlaceholder: t("chat.inputPlaceholder"),
     }),
     [t],
+  );
+
+  const messageViewSlot = React.useMemo(
+    () => ({ transformMessages: filterVisibleChatMessages }),
+    [],
+  );
+
+  const scrollViewSlot = React.useMemo(
+    () =>
+      ({
+        resize: "instant",
+        initial: "instant",
+      }) as NonNullable<React.ComponentProps<typeof CopilotChat>["scrollView"]>,
+    [],
   );
 
   const userInitial = user?.displayName
@@ -519,7 +548,10 @@ function LogixFullPageChatContent({
         ) : null}
 
         {/* Chat Body */}
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+        <div
+          ref={chatContainerRef}
+          className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
+        >
           {threadId ? (
             <div className="mx-auto flex h-full w-full max-w-5xl flex-1 flex-col overflow-hidden">
               <ChatInterruptHandler
@@ -531,6 +563,8 @@ function LogixFullPageChatContent({
                 key={`${threadId}:${chatResetVersion}:${locale}`}
                 threadId={threadId}
                 labels={labelsSlot}
+                messageView={messageViewSlot}
+                scrollView={scrollViewSlot}
                 className="h-full w-full"
               />
             </div>

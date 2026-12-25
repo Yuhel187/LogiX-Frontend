@@ -4,6 +4,8 @@ import * as React from "react";
 import { CopilotKit } from "@copilotkit/react-core/v2";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
+import { logixA2UICatalog } from "@/features/chat/a2ui/catalog";
+import { ChatActionsProvider } from "@/features/chat/contexts/chat-actions-context";
 import {
   clearSessionAndThread,
   getOrCreateSessionId,
@@ -90,6 +92,7 @@ export function CopilotChatProvider({ children }: CopilotChatProviderProps) {
   );
   const runtimeUrl =
     process.env.NEXT_PUBLIC_COPILOTKIT_RUNTIME_URL ?? "/api/copilotkit";
+  const a2uiEnabled = process.env.NEXT_PUBLIC_ENABLE_A2UI !== "false";
 
   React.useEffect(() => {
     try {
@@ -168,16 +171,19 @@ export function CopilotChatProvider({ children }: CopilotChatProviderProps) {
 
   return (
     <ChatRuntimeErrorContext.Provider value={errorContextValue}>
-      <CopilotKit
-        runtimeUrl={runtimeUrl}
-        headers={headers}
-        useSingleEndpoint={false}
-        enableInspector={false}
-        showDevConsole={false}
-        onError={handleCopilotError}
-      >
-        {children}
-      </CopilotKit>
+      <ChatActionsProvider>
+        <CopilotKit
+          runtimeUrl={runtimeUrl}
+          headers={headers}
+          a2ui={a2uiEnabled ? { catalog: logixA2UICatalog } : undefined}
+          useSingleEndpoint={false}
+          enableInspector={false}
+          showDevConsole={false}
+          onError={handleCopilotError}
+        >
+          {children}
+        </CopilotKit>
+      </ChatActionsProvider>
     </ChatRuntimeErrorContext.Provider>
   );
 }

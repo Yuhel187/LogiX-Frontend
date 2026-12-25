@@ -17,8 +17,10 @@ import {
   useAgent,
   useCopilotKit,
   useDefaultRenderTool,
+  useRenderTool,
 } from "@copilotkit/react-core/v2";
 import { CHAT_CORE_ERROR_CODES } from "@/features/chat/lib/chat-errors";
+import { filterVisibleChatMessages } from "@/features/chat/lib/visible-messages";
 import { ChatHistoryDrawer } from "./chat-history-drawer";
 import { ChatInterruptHandler } from "./chat-interrupt-handler";
 import { useChatRuntimeError } from "./copilot-chat-provider";
@@ -32,9 +34,11 @@ import {
 import { useAuth } from "@/lib/auth";
 import { CHAT_ROUTE } from "@/lib/config/routes";
 import { useTranslation } from "@/lib/i18n";
+import { z } from "zod";
 
 const DEFAULT_SIDEBAR_WIDTH = 400;
 const HIDE_TOOL_RESULTS_CONFIG = { render: () => <></> };
+const RENDER_A2UI_PARAMS_SCHEMA = z.object({}).passthrough();
 
 export interface LogixCopilotSidebarProps {
   defaultOpen?: boolean;
@@ -120,6 +124,12 @@ function LogixCopilotSidebarContent({
   useDefaultRenderTool(
     showToolResults ? undefined : HIDE_TOOL_RESULTS_CONFIG
   );
+
+  useRenderTool({
+    name: "render_a2ui",
+    parameters: RENDER_A2UI_PARAMS_SCHEMA,
+    render: () => <></>,
+  });
 
   const fetchThreadsRef = React.useRef(fetchThreads);
   React.useEffect(() => {
@@ -290,6 +300,20 @@ function LogixCopilotSidebarContent({
     [t]
   );
 
+  const messageViewSlot = React.useMemo(
+    () => ({ transformMessages: filterVisibleChatMessages }),
+    [],
+  );
+
+  const scrollViewSlot = React.useMemo(
+    () =>
+      ({
+        resize: "instant",
+        initial: "instant",
+      }) as NonNullable<React.ComponentProps<typeof CopilotSidebar>["scrollView"]>,
+    [],
+  );
+
   return (
     <>
       <ChatInterruptHandler
@@ -305,6 +329,8 @@ function LogixCopilotSidebarContent({
         width={isExpanded ? "100vw" : width}
         header={headerSlot}
         labels={labelsSlot}
+        messageView={messageViewSlot}
+        scrollView={scrollViewSlot}
       />
 
       {isHistoryOpen ? (
