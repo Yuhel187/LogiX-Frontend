@@ -226,6 +226,20 @@ export function sanitizeHistoricEvents(
       }
     }
 
+    if (event.type === EventType.ACTIVITY_SNAPSHOT) {
+      const activityEvent = event as BaseEvent & {
+        activityType?: unknown;
+        content?: Record<string, unknown> | null;
+      };
+      if (activityEvent.activityType === "a2ui-surface") {
+        const ops = activityEvent.content?.a2ui_operations;
+        if (!Array.isArray(ops) || ops.length === 0) {
+          // Drop dangling "building" / "retrying" skeletons persisted by earlier middleware runs.
+          continue;
+        }
+      }
+    }
+
     sanitized.push(event);
   }
 
