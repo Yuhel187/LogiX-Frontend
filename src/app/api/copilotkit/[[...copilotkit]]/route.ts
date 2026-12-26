@@ -16,10 +16,8 @@ process.env.DO_NOT_TRACK = "1";
 
 const AGENT_ID = "logix-copilot";
 
-// Agent runs go through the API gateway, which proxies /api/v1/agent to agent-service.
-const AGUI_BASE_URL = getAguiBaseUrl();
-
 function createLogixAgent(
+  aguiBaseUrl: string,
   agentId: string,
   sessionId?: string | null,
   authorization?: string | null,
@@ -29,7 +27,7 @@ function createLogixAgent(
   };
 
   return new HttpAgent({
-    url: `${AGUI_BASE_URL}/runs`,
+    url: `${aguiBaseUrl}/runs`,
     agentId,
     description: "LogiX Copilot Agent over AG-UI",
     headers: Object.keys(headers).length > 0 ? headers : undefined,
@@ -80,15 +78,19 @@ function handleCopilotKitRequest(request: Request) {
     return buildUnauthorizedResponse();
   }
 
+  // Resolve at request time so runtime Kubernetes ConfigMap values take effect.
+  const aguiBaseUrl = getAguiBaseUrl();
+
   const url = new URL(request.url);
   const sessionId =
     request.headers.get("x-logix-chat-session-id") ??
     url.searchParams.get("sessionId");
 
   const agents = {
-    default: createLogixAgent("default", sessionId, authorization),
-    [AGENT_ID]: createLogixAgent(AGENT_ID, sessionId, authorization),
+    default: createLogixAgent(aguiBaseUrl, "default", sessionId, authorization),
+    [AGENT_ID]: createLogixAgent(aguiBaseUrl, AGENT_ID, sessionId, authorization),
     "prebuilt-sidebar": createLogixAgent(
+      aguiBaseUrl,
       "prebuilt-sidebar",
       sessionId,
       authorization
@@ -98,7 +100,7 @@ function handleCopilotKitRequest(request: Request) {
   const runtime = new CopilotRuntime({
     agents,
     runner: createLogixAgentRunner({
-      aguiBaseUrl: AGUI_BASE_URL,
+      aguiBaseUrl,
       authorization,
       sessionId,
     }),

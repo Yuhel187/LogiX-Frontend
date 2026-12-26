@@ -1,10 +1,10 @@
 // Server-only helper for Next.js Route Handlers proxying to agent-service via api-gateway.
 export function getAguiBaseUrl(): string {
-  return (
-    process.env.LOGIX_AGUI_BASE_URL ??
-    process.env.NEXT_PUBLIC_LOGIX_AGUI_BASE_URL ??
-    "http://localhost:3000/api/v1/agent"
-  );
+  const raw =
+    process.env.LOGIX_AGUI_BASE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_LOGIX_AGUI_BASE_URL?.trim() ||
+    "http://localhost:3000/api/v1/agent";
+  return raw.replace(/\/+$/, "");
 }
 
 const BEARER_AUTH_PATTERN = /^Bearer\s+\S+$/i;
