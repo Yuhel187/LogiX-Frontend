@@ -1,0 +1,81 @@
+name: Build and Push Frontend Image (GHCR)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "Dockerfile"
+      - "next.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/build-push-ghcr.yml"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Additional image tag to publish"
+        required: false
+        default: "latest"
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: frontend-ghcr-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-frontend:
+    name: Build & Push logix-frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/logix-frontend
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' }}
+
+      - name: Build and push logix-frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          # Same-origin routing behind AKS NGINX Ingress (/api/v1 & /ws/notifications -> api-gateway).
+          build-args: |
+            NEXT_PUBLIC_API_URL=/api/v1
+            NEXT_PUBLIC_WS_URL=
+            NEXT_PUBLIC_SHOW_TOOL_RESULTS=false
+            NEXT_PUBLIC_ENABLE_A2UI=true
+            NEXT_PUBLIC_COPILOTKIT_RUNTIME_URL=/api/copilotkit
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=logix-frontend
+          cache-to: type=gha,mode=max,scope=logix-frontend

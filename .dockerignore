@@ -1,0 +1,32 @@
+# Build context exclusions to keep the image small and prevent leaking secrets.
+.git
+.gitignore
+.github
+.vscode
+.idea
+.agents
+.harness-core
+docs
+
+# Dependencies and build outputs (rebuilt cleanly inside the image)
+node_modules
+.next
+out
+build
+coverage
+
+# Local runtime state and secrets
+.data
+.env
+.env.*
+!.env.example
+
+# Generated / temp / test files
+*.tsbuildinfo
+next-env.d.ts
+*.log
+tests
+scripts/bin
+vitest.config.mts
+**/*.test.ts
+**/*.test.tsx
