@@ -87,7 +87,7 @@ export function ModelConfigSettings({ tenantId }: { tenantId: string }) {
   const [lastTested, setLastTested] = useState(false);
 
   const loadModels = useCallback(async (providerName: string, signal?: AbortSignal) => {
-    if (providerName !== "gemini") {
+    if (providerName !== "gemini" && providerName !== "openai") {
       setModels([]);
       setModelsErrorKey(null);
       return;
