@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { MarkdownContent } from "@/components/shared/markdown-content";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -376,9 +377,11 @@ export function ConversationDetailDialog({
                         {formatDateTime(msg.createdAt, locale)}
                       </span>
                     </div>
-                    <p className="whitespace-pre-wrap break-words leading-relaxed">
-                      {msg.content}
-                    </p>
+                    <MarkdownContent
+                      content={msg.content}
+                      variant={isTool ? "compact" : "default"}
+                      className={isTool ? "text-muted-foreground" : "text-foreground"}
+                    />
                   </div>
                 );
               })}

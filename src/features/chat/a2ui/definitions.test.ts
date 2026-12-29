@@ -63,4 +63,35 @@ describe("LogiX A2UI catalog contract", () => {
       expect(logixA2UICatalog.components.has(excluded)).toBe(false);
     }
   });
+
+  it("allows up to 8 clickable actions in ActionPanel and rejects more than 8", () => {
+    const schema = logixA2UIDefinitions.ActionPanel.props;
+    const makeActions = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        label: `Option ${i + 1}`,
+        intent: `select_option_${i + 1}`,
+        prompt: `Chọn phương án ${i + 1}`,
+      }));
+
+    expect(
+      schema.safeParse({
+        title: "Chọn kho",
+        description: "Chọn kho cần dự báo",
+        actions: makeActions(8),
+      }).success,
+    ).toBe(true);
+
+    expect(
+      schema.safeParse({
+        title: "Chọn kho",
+        description: "Chọn kho cần dự báo",
+        actions: makeActions(9),
+      }).success,
+    ).toBe(false);
+
+    expect(
+      logixA2UISchema.components.ActionPanel.allOf[1].properties.actions
+        .maxItems,
+    ).toBe(8);
+  });
 });

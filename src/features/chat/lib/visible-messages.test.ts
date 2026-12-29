@@ -49,4 +49,76 @@ describe("filterVisibleChatMessages", () => {
       "a-mixed",
     ]);
   });
+
+  it("hides failed or retrying A2UI activity rows when a later surface succeeds in the same turn", () => {
+    const messages = [
+      { id: "u1", role: "user", content: "Dự báo SP-GAO-25K" },
+      {
+        id: "act-fail",
+        role: "activity",
+        activityType: "a2ui-surface",
+        content: { status: "failed", error: "Invalid A2UI payload" },
+      },
+      {
+        id: "act-retry",
+        role: "activity",
+        activityType: "a2ui-surface",
+        content: { status: "retrying", attempt: 1, maxAttempts: 2 },
+      },
+      {
+        id: "act-ok",
+        role: "activity",
+        activityType: "a2ui-surface",
+        content: { a2ui_operations: [{ version: "v0.9" }] },
+      },
+      { id: "a-final", role: "assistant", content: "Đã hiển thị dự báo." },
+    ];
+
+    expect(filterVisibleChatMessages(messages).map((m) => m.id)).toEqual([
+      "u1",
+      "act-ok",
+      "a-final",
+    ]);
+  });
+
+  it("preserves a terminal failed A2UI activity row when no surface or later text exists", () => {
+    const messages = [
+      { id: "u1", role: "user", content: "Hiển thị giao diện" },
+      {
+        id: "act-fail",
+        role: "activity",
+        activityType: "a2ui-surface",
+        content: { status: "failed", error: "Invalid A2UI payload" },
+      },
+    ];
+
+    expect(filterVisibleChatMessages(messages).map((m) => m.id)).toEqual([
+      "u1",
+      "act-fail",
+    ]);
+  });
+
+  it("hides superseded failed or retrying A2UI activity rows followed by assistant text", () => {
+    const messages = [
+      { id: "u1", role: "user", content: "Phân tích tồn kho" },
+      {
+        id: "act-retrying",
+        role: "activity",
+        activityType: "a2ui-surface",
+        content: { status: "retrying", attempt: 1, maxAttempts: 2 },
+      },
+      {
+        id: "act-failed",
+        role: "activity",
+        activityType: "a2ui-surface",
+        content: { status: "failed", error: "Invalid A2UI payload" },
+      },
+      { id: "a-text", role: "assistant", content: "Tồn kho hiện tại là 120." },
+    ];
+
+    expect(filterVisibleChatMessages(messages).map((m) => m.id)).toEqual([
+      "u1",
+      "a-text",
+    ]);
+  });
 });
