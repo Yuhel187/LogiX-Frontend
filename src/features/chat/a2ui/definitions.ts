@@ -266,7 +266,7 @@ export const logixA2UIDefinitions = {
   },
   ActionPanel: {
     description:
-      "Recommended next-step panel with 1 to 3 non-destructive action buttons that send a follow-up chat prompt when clicked.",
+      "Interactive option-picker or recommended next-step panel with 1 to 8 clickable non-destructive buttons that send a follow-up chat prompt when clicked (ideal for choosing a warehouse, SKU, trip, order, or next step).",
     props: z.object({
       title: z.string().describe("Panel title."),
       description: z
@@ -288,7 +288,7 @@ export const logixA2UIDefinitions = {
           }),
         )
         .min(1)
-        .max(3),
+        .max(8),
     }),
   },
 };
@@ -624,7 +624,7 @@ export const logixA2UISchema = {
         { $ref: "common_types.json#/$defs/ComponentCommon" },
         {
           description:
-            "Recommended next steps with 1 to 3 non-destructive action buttons that send a follow-up chat prompt.",
+            "Interactive option-picker or recommended next-step panel with 1 to 8 non-destructive buttons that send a follow-up chat prompt.",
           properties: {
             component: { const: "ActionPanel" },
             title: { type: "string" },
@@ -632,7 +632,7 @@ export const logixA2UISchema = {
             actions: {
               type: "array",
               minItems: 1,
-              maxItems: 3,
+              maxItems: 8,
               items: {
                 type: "object",
                 properties: {
