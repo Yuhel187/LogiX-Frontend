@@ -7,7 +7,7 @@ import { ShieldAlert, ArrowLeft, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { LOGIN_ROUTE, WORKSPACE_HOME_ROUTE } from "@/lib/config/routes";
+import { buildLoginRedirectUrl, WORKSPACE_HOME_ROUTE } from "@/lib/config/routes";
 import { SHIPMENT_PERMISSIONS } from "@/features/shipments";
 import { NOTIFICATION_PERMISSIONS } from "@/features/notifications";
 import { AGENT_SCHEDULE_PERMISSIONS } from "@/features/schedules/constants/schedule-permissions";
@@ -98,6 +98,7 @@ const ROUTE_PERMISSIONS: RoutePermissionRule[] = [
 export function WorkspaceGuard({ children }: { children: React.ReactNode }) {
   const {
     isAuthenticated,
+    accessToken,
     isLoading,
     hasPermission,
     hasAnyPermission,
@@ -120,9 +121,9 @@ export function WorkspaceGuard({ children }: { children: React.ReactNode }) {
       tenantTransition !== "unknown" &&
       tenantTransition !== "switching"
     ) {
-      router.replace(LOGIN_ROUTE);
+      router.replace(buildLoginRedirectUrl(pathname));
     }
-  }, [isLoading, isAuthenticated, router, tenantTransition]);
+  }, [isLoading, isAuthenticated, pathname, router, tenantTransition]);
 
   if (tenantTransition === "switching") {
     return (
@@ -182,7 +183,7 @@ export function WorkspaceGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !accessToken) {
     return null;
   }
 

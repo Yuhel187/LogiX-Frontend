@@ -88,7 +88,7 @@ export function ActiveTripsTable({ trips }: ActiveTripsTableProps) {
                     >
                       <TableCell className="font-mono text-xs font-semibold text-primary">
                         <Link
-                          href="/transport"
+                          href={`/transport/${trip.id}`}
                           className="hover:underline flex items-center gap-1"
                         >
                           {trip.tripCode}
@@ -122,7 +122,9 @@ export function ActiveTripsTable({ trips }: ActiveTripsTableProps) {
                               : "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px]"
                           }
                         >
-                          {trip.status === "IN_TRANSIT" ? "Đang giao" : "Đã xuất bến"}
+                          {trip.status === "IN_TRANSIT"
+                            ? t("dashboard.grids.activeTrips.inTransit")
+                            : t("dashboard.grids.activeTrips.dispatched")}
                         </Badge>
                       </TableCell>
                     </TableRow>

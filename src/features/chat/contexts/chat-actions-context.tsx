@@ -3,7 +3,7 @@
 import * as React from "react";
 
 const CHAT_TEXTAREA_SELECTOR =
-  '[data-testid="copilot-chat-textarea"], textarea';
+  '[data-copilot-chat-root] [data-testid="copilot-chat-textarea"], [data-copilot-chat-root] textarea, [data-testid="copilot-chat-input"] textarea';
 const CHAT_SEND_BUTTON_SELECTOR =
   '[data-testid="copilot-send-button"], button[type="submit"]';
 
@@ -52,13 +52,15 @@ export function ChatActionsProvider({
 
     window.setTimeout(() => {
       const inputRoot = textarea.closest('[data-testid="copilot-chat-input"]');
-      const form = textarea.closest("form");
+      const chatRoot = textarea.closest("[data-copilot-chat-root]");
       const submitButton =
         inputRoot?.querySelector<HTMLButtonElement>(
           CHAT_SEND_BUTTON_SELECTOR,
         ) ??
-        form?.querySelector<HTMLButtonElement>(CHAT_SEND_BUTTON_SELECTOR) ??
-        document.querySelector<HTMLButtonElement>(CHAT_SEND_BUTTON_SELECTOR);
+        chatRoot?.querySelector<HTMLButtonElement>(
+          CHAT_SEND_BUTTON_SELECTOR,
+        ) ??
+        null;
 
       if (submitButton && !submitButton.disabled) {
         submitButton.click();

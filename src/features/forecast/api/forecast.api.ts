@@ -1,10 +1,9 @@
-import { authFetch } from "@/lib/api";
+import { ApiError, authFetch } from "@/lib/api";
 import { apiBaseUrl } from "@/lib/config";
 import type { ForecastRunResult, StockoutRisksResponse } from "../types";
 
 const FORECAST_API_BASE =
   process.env.NEXT_PUBLIC_FORECAST_URL || `${apiBaseUrl}/forecast`;
-const DIRECT_FALLBACK_URL = "http://localhost:8002/api/v1/forecast";
 
 export interface ForecastQueryParams {
   warehouseId: string;
@@ -16,6 +15,40 @@ export interface ForecastQueryParams {
   productName?: string;
 }
 
+function buildForecastUrl(path: string, params: Record<string, string | number>): string {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== "" && value !== undefined) {
+      qs.set(key, String(value));
+    }
+  }
+  const query = qs.toString();
+  return `${FORECAST_API_BASE}${path}${query ? `?${query}` : ""}`;
+}
+
+async function parseForecastResponse<T>(res: Response, fallbackMessage: string): Promise<T> {
+  if (!res.ok) {
+    let message = fallbackMessage;
+    let code = `HTTP_${res.status}`;
+    try {
+      const raw = await res.text();
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as { message?: string; detail?: string; code?: string };
+          message = parsed.message || parsed.detail || raw;
+          if (parsed.code) code = parsed.code;
+        } catch {
+          message = raw;
+        }
+      }
+    } catch {
+      // Keep default message
+    }
+    throw new ApiError(res.status, code, message);
+  }
+  return (await res.json()) as T;
+}
+
 export async function triggerForecastRun(
   params: ForecastQueryParams
 ): Promise<ForecastRunResult> {
@@ -23,70 +56,55 @@ export async function triggerForecastRun(
     throw new Error("Missing warehouseId or productId for forecast run");
   }
 
-  const warehouseName = params.warehouseName ?? "";
-  const skuCode = params.skuCode ?? "";
-  const productName = params.productName ?? "";
-  const availableStock = params.availableStock ?? 0;
-
   const endpoint = `${FORECAST_API_BASE}/runs`;
   const payload = {
     warehouse_id: params.warehouseId,
-    warehouse_name: warehouseName,
+    warehouse_name: params.warehouseName ?? "",
     product_id: params.productId,
-    sku_code: skuCode,
-    product_name: productName,
+    sku_code: params.skuCode ?? "",
+    product_name: params.productName ?? "",
     horizon_days: params.horizonDays,
-    available_stock: availableStock,
+    available_stock: params.availableStock ?? 0,
   };
 
-  let res: Response;
-  try {
-    res = await authFetch(endpoint, {
-      method: "POST",
-      body: JSON.stringify(payload),
-      cache: "no-store",
-    });
-  } catch {
-    res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(payload),
-      cache: "no-store",
-    });
+  const res = await authFetch(endpoint, {
+    method: "POST",
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+
+  return parseForecastResponse<ForecastRunResult>(
+    res,
+    `Forecast computation failed (${res.status})`
+  );
+}
+
+export async function fetchForecastResults(
+  params: ForecastQueryParams
+): Promise<ForecastRunResult> {
+  if (!params.warehouseId || !params.productId) {
+    throw new Error("Missing warehouseId or productId for forecast results");
   }
 
-  // If Gateway returned 502 (e.g. gateway container not configured with forecast container url),
-  // attempt direct fallback to forecast-service port 8002 if available
-  if (res.status === 502 && !FORECAST_API_BASE.includes("8002")) {
-    try {
-      const directRes = await fetch(`${DIRECT_FALLBACK_URL}/runs`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify(payload),
-        cache: "no-store",
-      });
-      if (directRes.ok) {
-        return (await directRes.json()) as ForecastRunResult;
-      }
-    } catch {
-      // Fall through to original error response
-    }
-  }
+  const targetUrl = buildForecastUrl("/results", {
+    warehouse_id: params.warehouseId,
+    product_id: params.productId,
+    horizon_days: params.horizonDays,
+    available_stock: params.availableStock ?? 0,
+    warehouse_name: params.warehouseName ?? "",
+    sku_code: params.skuCode ?? "",
+    product_name: params.productName ?? "",
+  });
 
-  if (!res.ok) {
-    const errorText = await res.text();
-    throw new Error(
-      `Lỗi tính toán dự báo nhu cầu (${res.status}): ${errorText || res.statusText}`
-    );
-  }
+  const res = await authFetch(targetUrl, {
+    method: "GET",
+    cache: "no-store",
+  });
 
-  return (await res.json()) as ForecastRunResult;
+  return parseForecastResponse<ForecastRunResult>(
+    res,
+    `Failed to load forecast results (${res.status})`
+  );
 }
 
 export async function fetchStockoutRisks(
@@ -101,59 +119,19 @@ export async function fetchStockoutRisks(
       items: [],
     };
   }
-  const isAbsolute =
-    FORECAST_API_BASE.startsWith("http://") || FORECAST_API_BASE.startsWith("https://");
-  const baseOrigin =
-    typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-  const fullBase = isAbsolute ? FORECAST_API_BASE : `${baseOrigin}${FORECAST_API_BASE}`;
 
-  const url = new URL(`${fullBase}/stockout-risks`);
-  url.searchParams.set("warehouse_id", warehouseId);
-  url.searchParams.set("horizon_days", String(horizonDays));
+  const targetUrl = buildForecastUrl("/stockout-risks", {
+    warehouse_id: warehouseId,
+    horizon_days: horizonDays,
+  });
 
-  const targetUrl = isAbsolute
-    ? url.toString()
-    : `${FORECAST_API_BASE}/stockout-risks?${url.searchParams.toString()}`;
+  const res = await authFetch(targetUrl, {
+    method: "GET",
+    cache: "no-store",
+  });
 
-  let res: Response;
-  try {
-    res = await authFetch(targetUrl, {
-      method: "GET",
-      cache: "no-store",
-    });
-  } catch {
-    res = await fetch(targetUrl, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-      cache: "no-store",
-    });
-  }
-
-  // Fallback to direct port 8002 if gateway returns 502 Bad Gateway
-  if (res.status === 502 && !FORECAST_API_BASE.includes("8002")) {
-    try {
-      const directUrl = `${DIRECT_FALLBACK_URL}/stockout-risks?warehouse_id=${encodeURIComponent(warehouseId)}&horizon_days=${encodeURIComponent(horizonDays)}`;
-      const directRes = await fetch(directUrl, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        cache: "no-store",
-      });
-      if (directRes.ok) {
-        return (await directRes.json()) as StockoutRisksResponse;
-      }
-    } catch {
-      // Fall through
-    }
-  }
-
-  if (!res.ok) {
-    const errorText = await res.text();
-    throw new Error(
-      `Lỗi tải danh sách rủi ro tồn kho (${res.status}): ${errorText || res.statusText}`
-    );
-  }
-
-  return (await res.json()) as StockoutRisksResponse;
+  return parseForecastResponse<StockoutRisksResponse>(
+    res,
+    `Failed to load stockout risks (${res.status})`
+  );
 }

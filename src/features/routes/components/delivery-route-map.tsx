@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import L from "leaflet";
+import { authFetch } from "@/lib/api";
 import { resolveVietnamDomesticPolyline } from "@/features/transport/utils/route-draft";
 
 export interface DeliveryMapPoint {
@@ -73,9 +74,8 @@ export function DeliveryRouteMap({
         routeLine.setStyle({ dashArray: "" });
         map.fitBounds(L.latLngBounds(cached), { padding: [24, 24], maxZoom: 15 });
       } else {
-        void fetch("/api/routes/geometry", {
+        void authFetch("/api/routes/geometry", {
           method: "POST",
-          headers: { "content-type": "application/json" },
           body: JSON.stringify({ points }),
           signal: abortController.signal,
         })
