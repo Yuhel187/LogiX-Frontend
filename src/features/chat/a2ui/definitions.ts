@@ -264,6 +264,58 @@ export const logixA2UIDefinitions = {
         .max(40),
     }),
   },
+  AlertList: {
+    description:
+      "Use to highlight risks/warnings such as low stock, SLA delays, overdue trips. 1-8 alerts ordered by severity.",
+    props: z.object({
+      title: z.string().optional().describe("Optional alert list heading."),
+      alerts: z
+        .array(
+          z.object({
+            severity: z
+              .enum(["info", "warning", "danger", "success"])
+              .default("warning")
+              .describe("Alert severity level."),
+            title: z.string().describe("Short alert title."),
+            detail: z
+              .string()
+              .optional()
+              .describe("Optional explanation or recommended action."),
+            meta: z
+              .string()
+              .optional()
+              .describe("Optional short tag (e.g., SKU, warehouse, time)."),
+          }),
+        )
+        .min(1)
+        .max(8),
+    }),
+  },
+  ProgressList: {
+    description:
+      "Use for percentage/capacity indicators such as warehouse utilization, on-time delivery rate, vehicle load. 1-8 items.",
+    props: z.object({
+      title: z.string().optional().describe("Optional progress list heading."),
+      items: z
+        .array(
+          z.object({
+            label: z.string().describe("Indicator label."),
+            value: z.number().min(0).describe("Current numeric value."),
+            max: z
+              .number()
+              .optional()
+              .default(100)
+              .describe("Maximum numeric value (defaults to 100)."),
+            unit: z.string().optional().describe("Optional unit suffix."),
+            tone: logixToneSchema
+              .optional()
+              .describe("Optional semantic bar tone."),
+          }),
+        )
+        .min(1)
+        .max(8),
+    }),
+  },
   ActionPanel: {
     description:
       "Interactive option-picker or recommended next-step panel with 1 to 8 clickable non-destructive buttons that send a follow-up chat prompt when clicked (ideal for choosing a warehouse, SKU, trip, order, or next step).",
@@ -616,6 +668,69 @@ export const logixA2UISchema = {
             },
           },
           required: ["component", "title", "stops"],
+        },
+      ],
+    },
+    AlertList: {
+      allOf: [
+        { $ref: "common_types.json#/$defs/ComponentCommon" },
+        {
+          description:
+            "Use to highlight risks/warnings such as low stock, SLA delays, overdue trips. 1-8 alerts ordered by severity.",
+          properties: {
+            component: { const: "AlertList" },
+            title: { type: "string" },
+            alerts: {
+              type: "array",
+              minItems: 1,
+              maxItems: 8,
+              items: {
+                type: "object",
+                properties: {
+                  severity: {
+                    type: "string",
+                    enum: ["info", "warning", "danger", "success"],
+                    default: "warning",
+                  },
+                  title: { type: "string" },
+                  detail: { type: "string" },
+                  meta: { type: "string" },
+                },
+                required: ["title"],
+              },
+            },
+          },
+          required: ["component", "alerts"],
+        },
+      ],
+    },
+    ProgressList: {
+      allOf: [
+        { $ref: "common_types.json#/$defs/ComponentCommon" },
+        {
+          description:
+            "Use for percentage/capacity indicators such as warehouse utilization, on-time delivery rate, vehicle load. 1-8 items.",
+          properties: {
+            component: { const: "ProgressList" },
+            title: { type: "string" },
+            items: {
+              type: "array",
+              minItems: 1,
+              maxItems: 8,
+              items: {
+                type: "object",
+                properties: {
+                  label: { type: "string" },
+                  value: { type: "number", minimum: 0 },
+                  max: { type: "number", default: 100 },
+                  unit: { type: "string" },
+                  tone: toneJsonSchema,
+                },
+                required: ["label", "value"],
+              },
+            },
+          },
+          required: ["component", "items"],
         },
       ],
     },

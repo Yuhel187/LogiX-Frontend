@@ -4,9 +4,12 @@ import type { ReactNode } from "react";
 import type { ComponentRenderer } from "@copilotkit/a2ui-renderer";
 import type { z } from "zod/v3";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
+  Info,
   Navigation,
+  ShieldAlert,
   XCircle,
 } from "lucide-react";
 import {
@@ -41,6 +44,7 @@ const CHART_COLORS = [
 ] as const;
 
 type Tone = "neutral" | "success" | "warning" | "danger" | "info";
+type AlertSeverity = "info" | "warning" | "danger" | "success";
 type StopStatus = "completed" | "current" | "pending" | "failed";
 
 type MetricChild =
@@ -155,6 +159,15 @@ function isStopStatus(value: unknown): value is StopStatus {
     value === "current" ||
     value === "pending" ||
     value === "failed"
+  );
+}
+
+function isAlertSeverity(value: unknown): value is AlertSeverity {
+  return (
+    value === "info" ||
+    value === "warning" ||
+    value === "danger" ||
+    value === "success"
   );
 }
 
@@ -955,6 +968,168 @@ export const logixA2UIRenderers: LogixRenderers =
               );
             })}
           </ol>
+        </section>
+      );
+    },
+
+    AlertList: ({ props: rawProps }) => {
+      const props = unwrapProps(rawProps);
+      const rawAlerts: unknown[] = Array.isArray(props.alerts)
+        ? props.alerts
+        : [];
+      const alerts = rawAlerts
+        .filter(
+          (entry): entry is Record<string, unknown> =>
+            Boolean(entry) && typeof entry === "object",
+        )
+        .map((entry) => ({
+          severity: isAlertSeverity(entry.severity)
+            ? entry.severity
+            : "warning",
+          title: typeof entry.title === "string" ? entry.title : "",
+          detail: typeof entry.detail === "string" ? entry.detail : undefined,
+          meta: typeof entry.meta === "string" ? entry.meta : undefined,
+        }))
+        .filter((item) => item.title.trim().length > 0);
+
+      if (alerts.length === 0) return null;
+
+      const severityBorderClass: Record<AlertSeverity, string> = {
+        info: "border-l-sky-500 bg-sky-500/5 border-sky-500/20",
+        warning: "border-l-amber-500 bg-amber-500/5 border-amber-500/20",
+        danger: "border-l-destructive bg-destructive/5 border-destructive/20",
+        success: "border-l-emerald-500 bg-emerald-500/5 border-emerald-500/20",
+      };
+
+      const renderSeverityIcon = (severity: AlertSeverity) => {
+        switch (severity) {
+          case "danger":
+            return <ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" />;
+          case "success":
+            return (
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            );
+          case "info":
+            return (
+              <Info className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
+            );
+          default:
+            return (
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            );
+        }
+      };
+
+      return (
+        <section className="my-2 w-full min-w-0 max-w-full rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
+          {props.title ? (
+            <h3 className="mb-3 text-sm font-semibold text-foreground">
+              {props.title}
+            </h3>
+          ) : null}
+          <ul className="space-y-2">
+            {alerts.map((alert, idx) => (
+              <li
+                key={`${idx}:${alert.severity}:${alert.title}`}
+                className={cn(
+                  "flex items-start gap-2.5 rounded-lg border border-l-4 px-3 py-2.5",
+                  severityBorderClass[alert.severity],
+                )}
+              >
+                {renderSeverityIcon(alert.severity)}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="min-w-0 break-words text-xs font-semibold text-foreground sm:text-sm">
+                      {alert.title}
+                    </p>
+                    {alert.meta ? (
+                      <span className="shrink-0 rounded-md border border-border/70 bg-background/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                        {alert.meta}
+                      </span>
+                    ) : null}
+                  </div>
+                  {alert.detail ? (
+                    <p className="mt-0.5 min-w-0 break-words text-xs leading-relaxed text-muted-foreground">
+                      {alert.detail}
+                    </p>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    },
+
+    ProgressList: ({ props: rawProps }) => {
+      const props = unwrapProps(rawProps);
+      const rawItems: unknown[] = Array.isArray(props.items)
+        ? props.items
+        : [];
+      const items = rawItems
+        .filter(
+          (entry): entry is Record<string, unknown> =>
+            Boolean(entry) && typeof entry === "object",
+        )
+        .map((entry) => {
+          const value = Math.max(0, coerceNumber(entry.value, 0));
+          const maxRaw =
+            entry.max !== undefined && entry.max !== null
+              ? coerceNumber(entry.max, 100)
+              : 100;
+          const max = maxRaw > 0 ? maxRaw : 100;
+          const percent = Math.min(100, Math.max(0, (value / max) * 100));
+          const autoTone: Tone =
+            percent >= 90 ? "danger" : percent >= 70 ? "warning" : "success";
+          const tone: Tone = isTone(entry.tone) ? entry.tone : autoTone;
+          return {
+            label: typeof entry.label === "string" ? entry.label : "",
+            value,
+            max,
+            percent,
+            unit: typeof entry.unit === "string" ? entry.unit : "",
+            tone,
+          };
+        })
+        .filter((item) => item.label.trim().length > 0);
+
+      if (items.length === 0) return null;
+
+      return (
+        <section className="my-2 w-full min-w-0 max-w-full rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
+          {props.title ? (
+            <h3 className="mb-3 text-sm font-semibold text-foreground">
+              {props.title}
+            </h3>
+          ) : null}
+          <ul className="space-y-3">
+            {items.map((item, idx) => {
+              const unitSuffix = item.unit ? ` ${item.unit}` : "";
+              return (
+                <li key={`${idx}:${item.label}`} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2 text-xs sm:text-sm">
+                    <span className="min-w-0 break-words font-medium text-foreground">
+                      {item.label}
+                    </span>
+                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                      {item.value.toLocaleString()}
+                      {unitSuffix} / {item.max.toLocaleString()}
+                      {unitSuffix} ({Math.round(item.percent)}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-all",
+                        toneDotClasses[item.tone],
+                      )}
+                      style={{ width: `${item.percent}%` }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       );
     },

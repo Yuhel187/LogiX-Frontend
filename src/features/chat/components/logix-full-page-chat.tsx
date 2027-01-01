@@ -69,6 +69,10 @@ import {
 import { ChatHistorySidebar } from "./chat-history-sidebar";
 import { ChatInterruptHandler } from "./chat-interrupt-handler";
 import { useChatRuntimeError } from "./copilot-chat-provider";
+import {
+  NAVIGATE_UI_PARAMS_SCHEMA,
+  NavigateToolCard,
+} from "./navigate-tool-renderer";
 
 const DEFAULT_AGENT_ID = "default";
 const HIDE_TOOL_RESULTS_CONFIG = { render: () => <></> };
@@ -230,6 +234,12 @@ function LogixFullPageChatContent({
     name: "render_a2ui",
     parameters: RENDER_A2UI_PARAMS_SCHEMA,
     render: () => <></>,
+  });
+
+  useRenderTool({
+    name: "navigate_ui",
+    parameters: NAVIGATE_UI_PARAMS_SCHEMA,
+    render: (props) => <NavigateToolCard {...props} autoNavigate={false} />,
   });
 
   const handleToggleSidebar = () => {

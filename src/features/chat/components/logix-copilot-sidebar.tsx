@@ -24,6 +24,10 @@ import { filterVisibleChatMessages } from "@/features/chat/lib/visible-messages"
 import { ChatHistoryDrawer } from "./chat-history-drawer";
 import { ChatInterruptHandler } from "./chat-interrupt-handler";
 import { useChatRuntimeError } from "./copilot-chat-provider";
+import {
+  NAVIGATE_UI_PARAMS_SCHEMA,
+  NavigateToolCard,
+} from "./navigate-tool-renderer";
 import { useChatInputRegistration } from "@/features/chat/contexts/chat-actions-context";
 import { useChatThreads } from "@/features/chat/hooks/use-chat-threads";
 import {
@@ -314,6 +318,12 @@ export function LogixCopilotSidebarContent({
     name: "render_a2ui",
     parameters: RENDER_A2UI_PARAMS_SCHEMA,
     render: () => <></>,
+  });
+
+  useRenderTool({
+    name: "navigate_ui",
+    parameters: NAVIGATE_UI_PARAMS_SCHEMA,
+    render: (props) => <NavigateToolCard {...props} autoNavigate />,
   });
 
   const handleOpenHistory = React.useCallback(() => {

@@ -34,6 +34,8 @@ describe("LogiX A2UI catalog contract", () => {
         "BarChart",
         "PieChart",
         "RouteTimeline",
+        "AlertList",
+        "ProgressList",
         "ActionPanel",
       ]),
     );
@@ -93,5 +95,39 @@ describe("LogiX A2UI catalog contract", () => {
       logixA2UISchema.components.ActionPanel.allOf[1].properties.actions
         .maxItems,
     ).toBe(8);
+  });
+
+  it("parses AlertList and ProgressList payloads cleanly", () => {
+    const alertResult = logixA2UIDefinitions.AlertList.props.safeParse({
+      title: "Cảnh báo tồn kho",
+      alerts: [
+        {
+          severity: "danger",
+          title: "SKU-001 sắp hết hàng",
+          detail: "Tồn khả dụng thấp hơn dự báo 7 ngày.",
+          meta: "WH-HCM-01",
+        },
+        {
+          title: "Đơn SO-102 trễ SLA",
+        },
+      ],
+    });
+    expect(alertResult.success).toBe(true);
+    if (alertResult.success) {
+      expect(alertResult.data.alerts[1]?.severity).toBe("warning");
+    }
+
+    const progressResult = logixA2UIDefinitions.ProgressList.props.safeParse({
+      title: "Công suất kho",
+      items: [
+        { label: "WH-HCM-01", value: 92, max: 100, unit: "%" },
+        { label: "WH-HN-01", value: 45, unit: "pallet", tone: "info" },
+      ],
+    });
+    expect(progressResult.success).toBe(true);
+    if (progressResult.success) {
+      expect(progressResult.data.items[0]?.tone).toBeUndefined();
+      expect(progressResult.data.items[1]?.max).toBe(100);
+    }
   });
 });
