@@ -26,19 +26,19 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/lib/i18n";
 import type { NormalizedApprovalData } from "../lib/parse-approval-data";
 
 export interface UniversalApprovalCardProps {
   data: NormalizedApprovalData;
   onResolve: (decision: { approved: boolean; decision: string; approval_id?: string }) => void;
-  onCancel?: () => void;
 }
 
 export function UniversalApprovalCard({
   data,
   onResolve,
-  onCancel,
 }: UniversalApprovalCardProps) {
+  const { t } = useTranslation();
   const [submitting, setSubmitting] = useState<"APPROVE" | "REJECT" | null>(null);
 
   const { ui, approval_id } = data;
@@ -127,7 +127,7 @@ export function UniversalApprovalCard({
                 : "border-border/80 text-muted-foreground bg-muted/50"
             )}
           >
-            Chờ duyệt
+            {t("chat.approval.pending")}
           </Badge>
         </div>
       </CardHeader>
@@ -220,11 +220,11 @@ export function UniversalApprovalCard({
                       >
                         {row.sufficient ? (
                           <>
-                            <CheckCircle2 className="size-2.5" /> Đủ
+                            <CheckCircle2 className="size-2.5" /> {t("chat.approval.sufficient")}
                           </>
                         ) : (
                           <>
-                            <AlertCircle className="size-2.5" /> Thiếu
+                            <AlertCircle className="size-2.5" /> {t("chat.approval.insufficient")}
                           </>
                         )}
                       </span>
@@ -250,7 +250,7 @@ export function UniversalApprovalCard({
           ) : (
             <X className="size-3" />
           )}
-          <span>Từ chối</span>
+          <span>{t("chat.approval.reject")}</span>
         </Button>
 
         <Button
@@ -265,7 +265,7 @@ export function UniversalApprovalCard({
           ) : (
             <Check className="size-3" />
           )}
-          <span>Phê duyệt</span>
+          <span>{t("chat.approval.approve")}</span>
         </Button>
       </CardFooter>
     </Card>

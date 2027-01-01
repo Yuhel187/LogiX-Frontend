@@ -103,6 +103,27 @@
       "connectionFailed": "Không thể kết nối tới Trợ lý AI. Vui lòng kiểm tra kết nối và thử lại.",
       "runFailed": "Trợ lý AI không thể hoàn tất phản hồi. Vui lòng thử lại.",
       "dismiss": "Đóng thông báo lỗi"
+    },
+    "historyLoadError": "Không thể tải lịch sử trò chuyện",
+    "retry": "Thử lại",
+    "starters": {
+      "title": "Gợi ý tác vụ nhanh cho vận hành",
+      "subtitle": "Chọn một kịch bản để bắt đầu ngay cùng LogiX Copilot",
+      "stockoutTitle": "Cảnh báo thiếu hàng",
+      "stockoutPrompt": "Kiểm tra danh sách kho và quét rủi ro thiếu hàng 7 ngày tới tại kho đầu tiên.",
+      "forecastTitle": "Dự báo nhu cầu 7 ngày",
+      "forecastPrompt": "Hãy liệt kê các sản phẩm và chạy dự báo nhu cầu 7 ngày cho một SKU có sẵn.",
+      "ordersTitle": "Đơn hàng cần xử lý",
+      "ordersPrompt": "Liệt kê các đơn hàng đang chờ xử lý hoặc thiếu tồn kho gần đây.",
+      "routeTitle": "Tối ưu tuyến giao hàng",
+      "routePrompt": "Kiểm tra các chuyến xe đang hoạt động và gợi ý chuyến nào nên tối ưu tuyến bằng OR-Tools."
+    },
+    "approval": {
+      "pending": "Chờ duyệt",
+      "sufficient": "Đủ",
+      "insufficient": "Thiếu",
+      "reject": "Từ chối",
+      "approve": "Phê duyệt"
     }
   },
   "admin": {
@@ -2181,7 +2202,9 @@
         "driverVehicle": "Tài xế / Xe",
         "progress": "Tiến độ điểm dừng",
         "status": "Trạng thái",
-        "empty": "Hiện không có chuyến xe nào đang giao trên đường."
+        "empty": "Hiện không có chuyến xe nào đang giao trên đường.",
+        "inTransit": "Đang giao",
+        "dispatched": "Đã xuất bến"
       },
       "lowStock": {
         "title": "Cảnh báo Hàng tồn kho Thấp",
@@ -3222,5 +3245,28 @@
         "audit": "NhatKyKiemToan"
       }
     }
+  },
+  "statusBadge": {
+    "draft": "Bản nháp",
+    "pending": "Chờ xử lý",
+    "confirmed": "Đã xác nhận",
+    "processing": "Đang đóng gói",
+    "in_transit": "Đang vận chuyển",
+    "delivered": "Đã giao thành công",
+    "cancelled": "Đã hủy",
+    "delayed": "Chậm tiến độ",
+    "in_stock": "Đủ tồn kho",
+    "low_stock": "Sắp hết hàng",
+    "out_of_stock": "Hết hàng"
+  },
+  "errors": {
+    "workspaceTitle": "Đã có lỗi xảy ra trong phiên làm việc",
+    "workspaceDesc": "Hệ thống gặp sự cố khi tải dữ liệu trang. Vui lòng thử tải lại hoặc quay trở lại trang tổng quan.",
+    "referenceCode": "Mã tham chiếu",
+    "retry": "Thử lại",
+    "backHome": "Về Trang chủ",
+    "notFoundTitle": "Không tìm thấy trang yêu cầu",
+    "notFoundDesc": "Trang bạn đang truy cập có thể đã được di chuyển, đổi tên hoặc chưa được khởi tạo trong hệ thống LogiX.",
+    "backDashboard": "Quay về Bảng điều khiển"
   }
 }

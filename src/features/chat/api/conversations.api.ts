@@ -69,6 +69,17 @@ export async function deleteConversationApi(threadId: string): Promise<void> {
     `${BASE_URL}/${encodeURIComponent(threadId)}`,
     { method: "DELETE" },
   );
-  if (response.status === 204) return;
-  await handleResponse<unknown>(response);
+  if (response.status !== 204) {
+    await handleResponse<unknown>(response);
+  }
+  // Best-effort purge of local SQLite replay cache for this thread.
+  if (typeof window !== "undefined") {
+    try {
+      await authFetch(`/api/agent/threads/${encodeURIComponent(threadId)}`, {
+        method: "DELETE",
+      });
+    } catch {
+      // Upstream Postgres deletion already succeeded.
+    }
+  }
 }
