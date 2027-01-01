@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  fetchForecastResults,
   fetchStockoutRisks,
   triggerForecastRun,
 } from "../api/forecast.api";
@@ -191,8 +192,12 @@ export function ForecastScreen() {
         }
       }
 
+      const forecastFetcher = canRunForecast
+        ? triggerForecastRun
+        : fetchForecastResults;
+
       const [runRes, riskRes] = await Promise.all([
-        triggerForecastRun({
+        forecastFetcher({
           warehouseId,
           productId,
           horizonDays,
@@ -288,6 +293,7 @@ export function ForecastScreen() {
     };
   }, [
     canReadStock,
+    canRunForecast,
     isLoadingCatalog,
     requestKey,
     warehouseId,

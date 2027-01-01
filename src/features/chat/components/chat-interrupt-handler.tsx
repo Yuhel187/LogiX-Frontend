@@ -12,13 +12,12 @@ export interface ChatInterruptHandlerProps {
 export function ChatInterruptHandler({ agentId }: ChatInterruptHandlerProps) {
   useInterrupt({
     agentId,
-    render: ({ event, interrupt, resolve, cancel }) => {
+    render: ({ event, interrupt, resolve }) => {
       const data = normalizeApprovalData(interrupt, event);
       return (
         <UniversalApprovalCard
           data={data}
           onResolve={(decision) => resolve(decision, interrupt?.id)}
-          onCancel={() => cancel(interrupt?.id)}
         />
       );
     },

@@ -46,6 +46,7 @@ export function AppHeader() {
     if (pathname.startsWith("/admin/organizations"))
       return t("admin.organizations.title");
     if (pathname.startsWith("/admin/users")) return t("admin.users.title");
+    if (pathname.startsWith("/admin/contacts")) return t("admin.contacts.title");
     if (
       pathname.startsWith("/organization") ||
       pathname.startsWith("/settings/organization")
@@ -53,6 +54,17 @@ export function AppHeader() {
       return t("tenant.pageTitle");
     if (pathname.startsWith("/settings/account")) return t("account.pageTitle");
     if (pathname.startsWith("/forecast")) return t("forecast.title");
+    if (pathname.startsWith("/orders")) return t("orders.navTitle");
+    if (pathname.startsWith("/shipments")) return t("shipments.navTitle");
+    if (pathname.startsWith("/transport")) return t("transport.navTitle");
+    if (pathname.startsWith("/driver/trips")) return t("transport.driver.navTitle");
+    if (pathname.startsWith("/inventory")) return t("inventory.navTitle");
+    if (pathname.startsWith("/master-data")) return t("masterData.navTitle");
+    if (pathname.startsWith("/conversations")) return t("chat.history");
+    if (pathname.startsWith("/audit-logs")) return t("audit.navTitle");
+    if (pathname.startsWith("/notifications")) return t("notifications.title");
+    if (pathname.startsWith("/broadcasts")) return t("notifications.broadcast.navTitle");
+    if (pathname.startsWith("/schedules")) return t("schedules.navTitle");
     return "";
   };
   const pageTitle = getPageTitle();

@@ -254,8 +254,11 @@ export async function fetchDashboardSummaryApi(
     percentChangeVsYesterday = 100;
   }
 
-  // 4. Shipment Pool
-  const readyToShipCount = shipments.length;
+  // 4. Shipment Pool (use authoritative server total when available)
+  const readyToShipCount =
+    shipmentsResult.status === "fulfilled"
+      ? shipmentsResult.value.total
+      : shipments.length;
 
   // 5. Real Transport Metrics with Driver/Vehicle Snapshots & Exact Stops
   const activeTripsList = trips.filter(
@@ -289,8 +292,11 @@ export async function fetchDashboardSummaryApi(
   const totalStopsOverall = activeTripItems.reduce((acc, t) => acc + t.totalStops, 0);
   const completedStopsOverall = activeTripItems.reduce((acc, t) => acc + t.completedStops, 0);
 
-  // 6. Real Inventory Metrics
-  const lowStockSkuCount = balances.length;
+  // 6. Real Inventory Metrics (use authoritative server total when available)
+  const lowStockSkuCount =
+    balancesResult.status === "fulfilled"
+      ? balancesResult.value.total
+      : balances.length;
 
   const lowStockItems: LowStockItem[] = balances.slice(0, 5).map((b) => {
     const prod = productMap.get(b.productId);
@@ -333,56 +339,20 @@ export async function fetchDashboardSummaryApi(
 
   const forecastPoints: ForecastPoint[] = [];
 
-  // Historical 7 days (D-6 to D-0) calculated from actual sales orders
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const dateKey = getDayKey(d);
-    const dayOrders = orders.filter((o) => o.createdAt.startsWith(dateKey));
-
-    // Actual volume count from today/past orders
-    const actualOrdersCount = dayOrders.length;
-    const isToday = i === 0;
-
-    let todayForecastVal: number | null = null;
-    let todayLowerVal: number | null = null;
-    let todayUpperVal: number | null = null;
-
-    if (
-      isToday &&
-      forecastRun &&
-      forecastRun.status !== "INSUFFICIENT_DATA" &&
-      forecastRun.forecast_points?.[0]
-    ) {
-      const p0 = forecastRun.forecast_points[0];
-      todayForecastVal = Math.round(p0.predicted_quantity * 10) / 10;
-      todayLowerVal = Math.round(p0.lower_bound * 10) / 10;
-      todayUpperVal = Math.round(p0.upper_bound * 10) / 10;
-    }
-
-    forecastPoints.push({
-      ds: `D-${i}`,
-      label: isToday ? "Hôm nay" : i === 1 ? "Hôm qua" : `${i} ngày trước`,
-      actual: actualOrdersCount,
-      forecast: todayForecastVal,
-      lowerBound: todayLowerVal,
-      upperBound: todayUpperVal,
-    });
-  }
-
-  // Future 7 days (D+1 to D+7) from Meta Prophet Forecast Engine
+  // Plot strictly the single-SKU Prophet forecast horizon so all series share one unit.
   if (
     forecastRun &&
     forecastRun.status !== "INSUFFICIENT_DATA" &&
     forecastRun.forecast_points &&
     forecastRun.forecast_points.length > 0
   ) {
-    const futurePoints = forecastRun.forecast_points.slice(1, 8);
-    futurePoints.forEach((pt, idx) => {
+    forecastRun.forecast_points.slice(0, 7).forEach((pt, idx) => {
       const step = idx + 1;
       forecastPoints.push({
-        ds: `D+${step}`,
-        label: step === 1 ? "Ngày mai" : `+${step} ngày`,
+        ds: pt.forecast_date || `D+${step}`,
+        label: pt.forecast_date
+          ? pt.forecast_date.slice(5).split("-").reverse().join("/")
+          : `D+${step}`,
         actual: null,
         forecast: Math.round(pt.predicted_quantity * 10) / 10,
         lowerBound: Math.round(pt.lower_bound * 10) / 10,

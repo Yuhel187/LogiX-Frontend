@@ -126,14 +126,16 @@ export function ForecastPreviewChart({ data }: ForecastPreviewChartProps) {
                 stroke="none"
               />
 
-              {/* Historical actual observation line */}
-              <Line
-                type="monotone"
-                dataKey="actual"
-                stroke="var(--color-actual)"
-                strokeWidth={2}
-                dot={{ r: 3, fill: "var(--color-actual)" }}
-              />
+              {/* Historical actual observation line (only when same-SKU actuals exist) */}
+              {data.points.some((p) => p.actual !== null) && (
+                <Line
+                  type="monotone"
+                  dataKey="actual"
+                  stroke="var(--color-actual)"
+                  strokeWidth={2}
+                  dot={{ r: 3, fill: "var(--color-actual)" }}
+                />
+              )}
 
               {/* Prophet future forecasted line (dashed) */}
               <Line

@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import {
+  AlertTriangle,
   Check,
   Clock,
   Loader2,
   MessageSquare,
   Plus,
+  RefreshCw,
   Trash2,
   X,
 } from "lucide-react";
@@ -24,6 +26,8 @@ interface ChatHistoryDrawerProps {
   onNewChat: () => void;
   onDeleteThread: (threadId: string) => Promise<boolean>;
   isLoading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   isExpanded?: boolean;
 }
 
@@ -57,6 +61,8 @@ export function ChatHistoryDrawer({
   onNewChat,
   onDeleteThread,
   isLoading,
+  error,
+  onRetry,
   isExpanded = false,
 }: ChatHistoryDrawerProps) {
   const { t } = useTranslation();
@@ -165,6 +171,27 @@ export function ChatHistoryDrawer({
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
               <Loader2 className="size-5 animate-spin text-primary" />
               <span className="text-xs">{t("chat.initializingHistory")}</span>
+            </div>
+          ) : error && threads.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2.5 px-4 py-12 text-center text-muted-foreground">
+              <div className="flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+                <AlertTriangle className="size-5" />
+              </div>
+              <p className="text-xs font-medium text-foreground">
+                {t("chat.historyLoadError")}
+              </p>
+              {onRetry ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onRetry}
+                  className="h-7 cursor-pointer gap-1.5 text-xs"
+                >
+                  <RefreshCw className="size-3" />
+                  {t("chat.retry")}
+                </Button>
+              ) : null}
             </div>
           ) : threads.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-4 py-12 text-center text-muted-foreground">

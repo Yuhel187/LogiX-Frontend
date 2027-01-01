@@ -17,8 +17,13 @@ import {
   MoreVertical,
   PanelLeft,
   Plus,
+  Route,
   Settings,
+  Sparkles,
   Sun,
+  TrendingUp,
+  AlertOctagon,
+  PackageSearch,
   X,
 } from "lucide-react";
 import {
@@ -48,7 +53,11 @@ import { LOGIN_ROUTE, WORKSPACE_HOME_ROUTE } from "@/lib/config/routes";
 import { useTranslation } from "@/lib/i18n";
 import { CHAT_CORE_ERROR_CODES } from "@/features/chat/lib/chat-errors";
 import { useChatThreads } from "@/features/chat/hooks/use-chat-threads";
-import { useChatInputRegistration } from "@/features/chat/contexts/chat-actions-context";
+import {
+  useChatActions,
+  useChatInputRegistration,
+} from "@/features/chat/contexts/chat-actions-context";
+import { getModelConfigApi } from "@/features/ai-config/api/model-config.api";
 import { filterVisibleChatMessages } from "@/features/chat/lib/visible-messages";
 import {
   clearSessionAndThread,
@@ -105,15 +114,71 @@ function LogixFullPageChatContent({
   const {
     threads,
     isLoading: isLoadingThreads,
+    error: threadsError,
     fetchThreads,
     deleteThread,
   } = useChatThreads();
 
+  const chatActions = useChatActions();
+  const [activeModelLabel, setActiveModelLabel] = React.useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(true);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = React.useState(false);
   const chatContainerRef = React.useRef<HTMLDivElement>(null);
 
   useChatInputRegistration(chatContainerRef);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    getModelConfigApi(controller.signal)
+      .then((cfg) => {
+        if (cancelled) return;
+        const model = cfg?.model?.trim();
+        if (model) {
+          setActiveModelLabel(model.includes("/") ? model.split("/").pop() || model : model);
+        }
+      })
+      .catch(() => {
+        // Users without model-config read permission silently skip the badge.
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [activeTenant?.id]);
+
+  const visibleMessages = filterVisibleChatMessages(agent.messages ?? []);
+  const showStarterPrompts = Boolean(threadId) && visibleMessages.length === 0 && !agent.isRunning;
+
+  const starterPrompts = React.useMemo(
+    () => [
+      {
+        key: "stockout",
+        icon: AlertOctagon,
+        title: t("chat.starters.stockoutTitle"),
+        prompt: t("chat.starters.stockoutPrompt"),
+      },
+      {
+        key: "forecast",
+        icon: TrendingUp,
+        title: t("chat.starters.forecastTitle"),
+        prompt: t("chat.starters.forecastPrompt"),
+      },
+      {
+        key: "orders",
+        icon: PackageSearch,
+        title: t("chat.starters.ordersTitle"),
+        prompt: t("chat.starters.ordersPrompt"),
+      },
+      {
+        key: "route",
+        icon: Route,
+        title: t("chat.starters.routeTitle"),
+        prompt: t("chat.starters.routePrompt"),
+      },
+    ],
+    [t],
+  );
 
   // Clear previous error banner whenever switching threads or resetting chat.
   React.useEffect(() => {
@@ -129,6 +194,9 @@ function LogixFullPageChatContent({
     const agentSubscription = agent.subscribe({
       onRunStartedEvent: () => {
         clearError();
+      },
+      onRunFinishedEvent: () => {
+        void fetchThreads();
       },
       onRunErrorEvent: ({ event }) => {
         reportError({
@@ -151,7 +219,7 @@ function LogixFullPageChatContent({
       coreSubscription.unsubscribe();
       agentSubscription.unsubscribe();
     };
-  }, [agent, clearError, copilotkit, reportError]);
+  }, [agent, clearError, copilotkit, fetchThreads, reportError]);
 
   useDefaultRenderTool(
     showToolResults ? undefined : HIDE_TOOL_RESULTS_CONFIG,
@@ -238,6 +306,8 @@ function LogixFullPageChatContent({
         onNewChat={handleHeaderNewChat}
         onDeleteThread={deleteThread}
         isLoading={isLoadingThreads}
+        error={threadsError}
+        onRetry={() => void fetchThreads()}
         isMobileDrawer={false}
       />
 
@@ -251,6 +321,8 @@ function LogixFullPageChatContent({
         onNewChat={handleHeaderNewChat}
         onDeleteThread={deleteThread}
         isLoading={isLoadingThreads}
+        error={threadsError}
+        onRetry={() => void fetchThreads()}
         isMobileDrawer={true}
       />
 
@@ -296,6 +368,17 @@ function LogixFullPageChatContent({
             <h1 className="truncate text-base font-bold tracking-tight text-foreground sm:text-lg">
               {t("chat.appTitle")}
             </h1>
+
+            {activeModelLabel && activeTenant?.id ? (
+              <Link
+                href={`/organization/${activeTenant.id}`}
+                className="hidden items-center gap-1.5 rounded-full border border-primary/25 bg-primary/8 px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/15 sm:inline-flex"
+                title={activeModelLabel}
+              >
+                <Sparkles className="size-3 shrink-0" />
+                <span className="max-w-[160px] truncate">{activeModelLabel}</span>
+              </Link>
+            ) : null}
           </div>
 
           {/* Desktop Controls */}
@@ -550,17 +633,58 @@ function LogixFullPageChatContent({
         {/* Chat Body */}
         <div
           ref={chatContainerRef}
+          data-copilot-chat-root=""
           className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
         >
           {threadId ? (
-            <div className="mx-auto flex h-full w-full max-w-5xl flex-1 flex-col overflow-hidden">
+            <div className="relative mx-auto flex h-full w-full max-w-5xl flex-1 flex-col overflow-hidden">
+              {showStarterPrompts ? (
+                <div className="pointer-events-none absolute inset-x-0 top-6 z-10 flex justify-center px-4 sm:top-10">
+                  <div className="pointer-events-auto w-full max-w-2xl rounded-2xl border border-border/70 bg-card/85 p-4 shadow-sm backdrop-blur-sm">
+                    <div className="mb-3 flex items-center gap-2">
+                      <Sparkles className="size-4 text-primary" />
+                      <div>
+                        <p className="text-xs font-semibold text-foreground">
+                          {t("chat.starters.title")}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {t("chat.starters.subtitle")}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {starterPrompts.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <button
+                            key={item.key}
+                            type="button"
+                            onClick={() => chatActions?.sendMessage(item.prompt)}
+                            className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border/70 bg-background/80 p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                          >
+                            <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-xs font-semibold text-foreground">
+                                {item.title}
+                              </span>
+                              <span className="mt-0.5 line-clamp-2 block text-[11px] text-muted-foreground">
+                                {item.prompt}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
               <ChatInterruptHandler
-                key={`interrupt:${threadId}:${chatResetVersion}:${locale}`}
+                key={`interrupt:${threadId}:${chatResetVersion}`}
                 agentId={DEFAULT_AGENT_ID}
               />
               <CopilotChat
                 agentId={DEFAULT_AGENT_ID}
-                key={`${threadId}:${chatResetVersion}:${locale}`}
+                key={`${threadId}:${chatResetVersion}`}
                 threadId={threadId}
                 labels={labelsSlot}
                 messageView={messageViewSlot}

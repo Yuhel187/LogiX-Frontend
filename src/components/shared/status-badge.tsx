@@ -1,4 +1,7 @@
+"use client";
+
 import * as React from "react";
+import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type LogisticsStatus =
@@ -91,11 +94,15 @@ export function StatusBadge({
   className,
   ...props
 }: StatusBadgeProps) {
+  const { t } = useTranslation();
   const config = statusConfigs[status] ?? {
     label: status,
     dotColor: "bg-zinc-400",
     badgeClass: "bg-zinc-100 text-zinc-700 border-zinc-200",
   };
+  const translatedLabel = status in statusConfigs
+    ? t(`statusBadge.${status}`)
+    : config.label;
 
   return (
     <span
@@ -112,7 +119,7 @@ export function StatusBadge({
           aria-hidden="true"
         />
       )}
-      <span>{label ?? config.label}</span>
+      <span>{label ?? translatedLabel}</span>
     </span>
   );
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getBearerAuthorization } from "@/lib/agui-server";
 import {
   buildVietnamCorridorWaypoints,
   buildVietnamDomesticPath,
@@ -14,7 +15,7 @@ const pointSchema = z.tuple([
 ]);
 
 const geometryRequestSchema = z.object({
-  points: z.array(pointSchema).min(2).max(102),
+  points: z.array(pointSchema).min(2).max(40),
 });
 
 type LatLng = [number, number];
@@ -53,6 +54,10 @@ async function fetchOsrmPolyline(
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (!getBearerAuthorization(request)) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();

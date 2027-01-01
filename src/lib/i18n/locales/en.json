@@ -103,6 +103,27 @@
       "connectionFailed": "Unable to connect to the AI Assistant. Please check your connection and try again.",
       "runFailed": "The AI Assistant could not complete the response. Please try again.",
       "dismiss": "Dismiss error notice"
+    },
+    "historyLoadError": "Failed to load chat history",
+    "retry": "Retry",
+    "starters": {
+      "title": "Quick operational prompts",
+      "subtitle": "Choose a scenario to start immediately with LogiX Copilot",
+      "stockoutTitle": "Stockout Risk Check",
+      "stockoutPrompt": "List warehouses and scan 7-day stockout risks for the first warehouse.",
+      "forecastTitle": "7-Day Demand Forecast",
+      "forecastPrompt": "List available products and run a 7-day demand forecast for a SKU.",
+      "ordersTitle": "Pending Orders",
+      "ordersPrompt": "List recent orders that are pending confirmation or awaiting stock.",
+      "routeTitle": "Optimize Delivery Route",
+      "routePrompt": "Check active delivery trips and suggest which trip should be optimized with OR-Tools."
+    },
+    "approval": {
+      "pending": "Pending",
+      "sufficient": "OK",
+      "insufficient": "Short",
+      "reject": "Reject",
+      "approve": "Approve"
     }
   },
   "admin": {
@@ -2181,7 +2202,9 @@
         "driverVehicle": "Driver / Plate",
         "progress": "Stop Progress",
         "status": "Status",
-        "empty": "No active trips are currently on the road."
+        "empty": "No active trips are currently on the road.",
+        "inTransit": "In transit",
+        "dispatched": "Dispatched"
       },
       "lowStock": {
         "title": "Low Stock SKU Alerts",
@@ -3222,5 +3245,28 @@
         "audit": "AuditLogs"
       }
     }
+  },
+  "statusBadge": {
+    "draft": "Draft",
+    "pending": "Pending",
+    "confirmed": "Confirmed",
+    "processing": "Packing",
+    "in_transit": "In transit",
+    "delivered": "Delivered",
+    "cancelled": "Cancelled",
+    "delayed": "Delayed",
+    "in_stock": "In stock",
+    "low_stock": "Low stock",
+    "out_of_stock": "Out of stock"
+  },
+  "errors": {
+    "workspaceTitle": "Something went wrong",
+    "workspaceDesc": "The system encountered an error while loading this page. Please retry or return to the dashboard.",
+    "referenceCode": "Reference ID",
+    "retry": "Retry",
+    "backHome": "Go Home",
+    "notFoundTitle": "Page not found",
+    "notFoundDesc": "The page you are looking for may have been moved, renamed, or does not exist in LogiX.",
+    "backDashboard": "Back to Dashboard"
   }
 }
