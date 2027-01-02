@@ -476,7 +476,7 @@ export function ForecastScreen() {
       {/* Main Content Grid: Chart + Model Metrics */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Forecast Chart */}
-        <div className="rounded-lg border border-border bg-card p-4 lg:col-span-8">
+        <div className="min-w-0 rounded-lg border border-border bg-card p-4 lg:col-span-8">
           <div className="mb-4 flex flex-col justify-between gap-2 border-b border-border/60 pb-3 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-sm font-medium text-foreground">
@@ -518,8 +518,8 @@ export function ForecastScreen() {
         </div>
 
         {/* Right: Backtesting Accuracy & Advisory Summary */}
-        <div className="flex flex-col gap-5 lg:col-span-4">
-          <div className="rounded-lg border border-border bg-card">
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-4">
+          <div className="min-w-0 rounded-lg border border-border bg-card">
             <div className="border-b border-border/60 px-4 py-3">
               <h2 className="text-sm font-medium text-foreground">
                 {t("forecast.errorComparisonTitle")}
@@ -531,17 +531,17 @@ export function ForecastScreen() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("forecast.colMethod")}</TableHead>
+                  <TableHead className="pl-4">{t("forecast.colMethod")}</TableHead>
                   <TableHead className="text-right">{t("forecast.colRmse")}</TableHead>
                   <TableHead className="text-right">{t("forecast.colMae")}</TableHead>
-                  <TableHead className="text-right">{t("forecast.colMape")}</TableHead>
+                  <TableHead className="pr-4 text-right">{t("forecast.colMape")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoading ? (
                   Array.from({ length: 3 }, (_, idx) => (
                     <TableRow key={idx}>
-                      <TableCell>
+                      <TableCell className="pl-4">
                         <Skeleton className="h-4 w-28" />
                       </TableCell>
                       <TableCell>
@@ -550,7 +550,7 @@ export function ForecastScreen() {
                       <TableCell>
                         <Skeleton className="ml-auto h-4 w-12" />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="pr-4">
                         <Skeleton className="ml-auto h-4 w-12" />
                       </TableCell>
                     </TableRow>
@@ -570,11 +570,11 @@ export function ForecastScreen() {
                     return (
                       <TableRow key={m.method_name}>
                         <TableCell
-                          className={
+                          className={`whitespace-normal break-words pl-4 ${
                             isPrimary
                               ? "font-medium text-primary"
                               : "text-muted-foreground"
-                          }
+                          }`}
                         >
                           {m.method_name}
                         </TableCell>
@@ -584,7 +584,7 @@ export function ForecastScreen() {
                         <TableCell className="text-right font-mono text-xs tabular-nums">
                           {safeFormat(m.mae, 2)}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs tabular-nums">
+                        <TableCell className="pr-4 text-right font-mono text-xs tabular-nums">
                           {m.mape != null ? `${safeFormat(m.mape, 2)}%` : "-"}
                         </TableCell>
                       </TableRow>
@@ -640,9 +640,9 @@ export function ForecastScreen() {
       </div>
 
       {/* Daily Forecast Detail & Warehouse Stockout Risk Tables */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         {/* Daily Schedule Table */}
-        <div className="rounded-lg border border-border bg-card lg:col-span-6">
+        <div className="min-w-0 rounded-lg border border-border bg-card xl:col-span-5">
           <div className="border-b border-border/60 px-4 py-3">
             <h2 className="text-sm font-medium text-foreground">
               {t("forecast.dailyScheduleTitle")}
@@ -651,18 +651,18 @@ export function ForecastScreen() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("forecast.colDate")}</TableHead>
+                <TableHead className="pl-4">{t("forecast.colDate")}</TableHead>
                 <TableHead className="text-right">{t("forecast.colForecast")}</TableHead>
                 <TableHead className="text-right">{t("forecast.colLowerBound")}</TableHead>
                 <TableHead className="text-right">{t("forecast.colUpperBound")}</TableHead>
-                <TableHead className="text-right">{t("forecast.colTrend")}</TableHead>
+                <TableHead className="pr-4 text-right">{t("forecast.colTrend")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 Array.from({ length: 5 }, (_, idx) => (
                   <TableRow key={idx}>
-                    <TableCell>
+                    <TableCell className="pl-4">
                       <Skeleton className="h-4 w-20" />
                     </TableCell>
                     <TableCell>
@@ -674,7 +674,7 @@ export function ForecastScreen() {
                     <TableCell>
                       <Skeleton className="ml-auto h-4 w-14" />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="pr-4">
                       <Skeleton className="ml-auto h-4 w-14" />
                     </TableCell>
                   </TableRow>
@@ -691,7 +691,7 @@ export function ForecastScreen() {
               ) : (
                 forecast.forecast_points.map((pt) => (
                   <TableRow key={pt.forecast_date}>
-                    <TableCell className="font-mono text-xs">
+                    <TableCell className="pl-4 font-mono text-xs">
                       {pt.forecast_date}
                     </TableCell>
                     <TableCell className="text-right font-mono text-xs font-medium text-foreground tabular-nums">
@@ -703,7 +703,7 @@ export function ForecastScreen() {
                     <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">
                       {safeFormat(pt.upper_bound)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">
+                    <TableCell className="pr-4 text-right font-mono text-xs text-muted-foreground tabular-nums">
                       {safeFormat(pt.trend_component ?? pt.predicted_quantity)}
                     </TableCell>
                   </TableRow>
@@ -714,7 +714,7 @@ export function ForecastScreen() {
         </div>
 
         {/* Warehouse Stockout Risk Table */}
-        <div className="rounded-lg border border-border bg-card lg:col-span-6">
+        <div className="min-w-0 rounded-lg border border-border bg-card xl:col-span-7">
           <div className="border-b border-border/60 px-4 py-3">
             <h2 className="text-sm font-medium text-foreground">
               {t("forecast.warehouseStockoutTitle")}
@@ -723,20 +723,20 @@ export function ForecastScreen() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("forecast.colProduct")}</TableHead>
+                <TableHead className="pl-4">{t("forecast.colProduct")}</TableHead>
                 <TableHead className="text-right">{t("forecast.colAvailable")}</TableHead>
                 <TableHead className="text-right">
                   {t("forecast.colDemandDays", { days: horizonDays })}
                 </TableHead>
                 <TableHead className="text-right">{t("forecast.colUpperBound")}</TableHead>
-                <TableHead className="text-right">{t("forecast.colReplenishment")}</TableHead>
+                <TableHead className="pr-4 text-right">{t("forecast.colReplenishment")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 Array.from({ length: 2 }, (_, idx) => (
                   <TableRow key={idx}>
-                    <TableCell>
+                    <TableCell className="pl-4">
                       <Skeleton className="h-4 w-36" />
                     </TableCell>
                     <TableCell>
@@ -748,7 +748,7 @@ export function ForecastScreen() {
                     <TableCell>
                       <Skeleton className="ml-auto h-4 w-14" />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="pr-4">
                       <Skeleton className="ml-auto h-4 w-14" />
                     </TableCell>
                   </TableRow>
@@ -773,11 +773,11 @@ export function ForecastScreen() {
                       }`}
                       onClick={() => setProductId(item.product_id)}
                     >
-                      <TableCell>
-                        <div className="text-xs font-medium text-foreground">
+                      <TableCell className="min-w-[160px] whitespace-normal pl-4">
+                        <div className="text-xs font-medium leading-snug break-words text-foreground">
                           {item.product_name}
                         </div>
-                        <div className="font-mono text-[11px] text-muted-foreground">
+                        <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                           {item.sku_code}
                         </div>
                       </TableCell>
@@ -791,7 +791,7 @@ export function ForecastScreen() {
                         {safeFormat(item.total_upper_bound_demand)}
                       </TableCell>
                       <TableCell
-                        className={`text-right font-mono text-xs font-medium tabular-nums ${
+                        className={`pr-4 text-right font-mono text-xs font-medium tabular-nums ${
                           item.recommended_replenishment > 0
                             ? "text-destructive"
                             : "text-primary"
