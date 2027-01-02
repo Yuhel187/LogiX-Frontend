@@ -59,7 +59,7 @@ export function NavigateToolCard({
   autoNavigate,
 }: NavigateToolCardProps) {
   const router = useRouter();
-  const initialStatusRef = React.useRef(status);
+  const [initialStatus] = React.useState(status);
   const navigatedRef = React.useRef(false);
 
   const parsedResult =
@@ -87,7 +87,7 @@ export function NavigateToolCard({
       !autoNavigate ||
       isRejectedResult ||
       status !== "complete" ||
-      initialStatusRef.current === "complete" ||
+      initialStatus === "complete" ||
       navigatedRef.current ||
       !safePath
     ) {
@@ -95,7 +95,7 @@ export function NavigateToolCard({
     }
     navigatedRef.current = true;
     router.push(safePath);
-  }, [autoNavigate, isRejectedResult, router, safePath, status]);
+  }, [autoNavigate, initialStatus, isRejectedResult, router, safePath, status]);
 
   if (isRejectedResult) {
     return null;
@@ -120,8 +120,7 @@ export function NavigateToolCard({
     return null;
   }
 
-  const didAutoNavigate =
-    autoNavigate && initialStatusRef.current !== "complete";
+  const didAutoNavigate = autoNavigate && initialStatus !== "complete";
 
   return (
     <div className="my-1.5 flex items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs">
