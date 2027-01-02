@@ -72,7 +72,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=/api/v1
             NEXT_PUBLIC_WS_URL=
-            NEXT_PUBLIC_SHOW_TOOL_RESULTS=false
+            NEXT_PUBLIC_SHOW_TOOL_RESULTS=true
             NEXT_PUBLIC_ENABLE_A2UI=true
             NEXT_PUBLIC_COPILOTKIT_RUNTIME_URL=/api/copilotkit
           tags: ${{ steps.meta.outputs.tags }}
